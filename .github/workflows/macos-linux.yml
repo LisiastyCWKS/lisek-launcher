@@ -112,13 +112,13 @@ jobs:
             rpm) dnf install -y "$P" xorg-x11-server-Xvfb ImageMagick procps-ng xwd mesa-dri-drivers dbus-x11; APP=lisek-launcher ;;
             deb) apt-get update; apt-get install -y "$P" xvfb imagemagick x11-apps procps dbus-x11; APP=lisek-launcher ;;
             # Biblioteki, które ma każdy zwykły pulpit, a nie ma ich pusty kontener.
-            appimage) apt-get update; apt-get install -y xvfb imagemagick x11-apps procps dbus-x11 file libgl1 libegl1 libgles2 libgbm1 libgl1-mesa-dri fontconfig libfribidi0 libharfbuzz0b libasound2t64 libgpg-error0; chmod +x "$P"; APP="$P --appimage-extract-and-run" ;;
+            appimage) apt-get update; apt-get install -y xvfb imagemagick x11-apps procps dbus-x11 file libgl1 libegl1 libgles2 libgbm1 libgl1-mesa-dri fontconfig libfribidi0 libharfbuzz0b libasound2t64 libgpg-error0; cp "$P" /tmp/lisek.AppImage; chmod +x /tmp/lisek.AppImage; APP="/tmp/lisek.AppImage --appimage-extract-and-run" ;;
           esac
           export LISEK_HOME="$PWD/dane" WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 DISPLAY=:9
           Xvfb :9 -screen 0 1280x860x24 & sleep 2
           dbus-run-session -- $APP > app.log 2>&1 & sleep 25
           xwd -root -silent | magick xwd:- ekran.png 2>/dev/null || xwd -root -silent | convert xwd:- ekran.png
-          cat app.log; pgrep -f lisek-launcher; test -f "$LISEK_HOME/hud/lisek-hud-26.4.1.jar"
+          cat app.log; pgrep -af 'lisek-launcher|lisek.AppImage'; test -f "$LISEK_HOME/hud/lisek-hud-26.4.1.jar"
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "zrzut-${{ matrix.name }}", path: ekran.png }

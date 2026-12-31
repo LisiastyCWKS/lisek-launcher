@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "lisek_hud",
+  "version": "${version}",
+  "name": "Lisek HUD",
+  "description": "HUD, panel konfiguracji modów i funkcje społeczności Lisek Launchera.",
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.lisek.hud.LisekHud"] },
+  "mixins": ["lisek_hud.mixins.json"],
+  "depends": { "fabricloader": ">=0.20.0", "minecraft": "~26.4", "java": ">=25", "fabric-api": "*" }
+}

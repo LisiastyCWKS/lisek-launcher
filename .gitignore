@@ -1,0 +1,9 @@
+node_modules/
+dist/
+target/
+src-tauri/gen/
+mod/.gradle/
+mod/build/
+mod/run/
+*.db
+*.log

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "lisek_hud_test",
+  "version": "1.0.0",
+  "environment": "client",
+  "entrypoints": { "fabric-client-gametest": ["dev.lisek.hud.test.HudTest"] },
+  "depends": { "lisek_hud": "*" }
+}

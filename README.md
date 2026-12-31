@@ -36,3 +36,7 @@ cargo run -p lisek-core --example cli -- katalog create test 1.21.1 fabric
 ```
 
 Architektura i stan funkcji: [docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md).
+
+## Licencja
+
+[MIT](LICENSE). Biblioteki, czcionki i mody innych autorów mają własne licencje.

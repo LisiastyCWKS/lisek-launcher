@@ -8,8 +8,7 @@ export const REPO = "LisiastyCWKS/lisek-launcher-releases";
 export const DOWNLOADS = `https://github.com/${REPO}`;
 export const RELEASES = `${DOWNLOADS}/releases`;
 export const ISSUES = `${DOWNLOADS}/issues`;
-/** Projekt nie ma jeszcze licencji. Po dodaniu pliku wpisz tu jego adres, a link pojawi się w stopce. */
-export const LICENSE: string | null = null;
+export const LICENSE = `${GITHUB}/blob/main/LICENSE`;
 
 export const NAV = [
   ["funkcje", "Funkcje"],

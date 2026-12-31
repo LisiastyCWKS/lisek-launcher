@@ -19,6 +19,7 @@ const NOTES = {
 };
 const REQ: [string, string][] = [
   ["Konto", "Microsoft z kupionym Minecraft: Java Edition"],
+  ["Start gry", "Na razie przez oficjalny launcher Minecraft"],
   ["Pamięć", "2–4 GB dla czystej gry, 6–8 GB dla dużych modpacków"],
   ["Java", "Nie musisz jej instalować"],
   ["Linux", "WebKitGTK 4.1"],

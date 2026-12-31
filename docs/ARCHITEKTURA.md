@@ -6,9 +6,10 @@ src-tauri/      okno, polecenia UI, linki lisek://
 crates/core/    cała logika, bez zależności od Tauri
 server/         społeczność: axum + SQLite
 mod/            Lisek HUD dla Fabric
+web/            strona internetowa (GitHub Pages)
 ```
 
-Tauri zamiast Electrona: instalator ma ok. 5 MB, a pobieranie, sumy kontrolne i procesy obsługuje Rust.
+Tauri zamiast Electrona: instalator ma ok. 6 MB, a pobieranie, sumy kontrolne i procesy obsługuje Rust.
 
 ## Ekran startowy
 

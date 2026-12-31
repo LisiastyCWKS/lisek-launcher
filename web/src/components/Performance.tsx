@@ -19,7 +19,7 @@ export function Performance() {
         <Card icon={Coffee} title="Właściwa Java" extra={<Java />}>Lisek pobiera wersję, której wymaga gra.</Card>
         <Card icon={Feather} title="Lekki rdzeń">Pobieraniem i procesami gry zajmuje się Rust. Okno działa na Tauri 2 i silniku przeglądarki z systemu.</Card>
         <Card icon={Moon} title="Cicho w tle">Scena 3D staje, gdy okno launchera nie jest aktywne. Możesz też ukryć je na czas gry.</Card>
-        <Card icon={WifiOff} title="Także offline">Zainstalowany profil uruchomisz bez internetu, gdy masz zapisaną sesję konta.</Card>
+        <Card icon={WifiOff} title="Także offline">Gdy logowanie w Lisku będzie gotowe, zainstalowany profil uruchomisz też bez internetu, z zapisaną sesją konta.</Card>
       </motion.div>
     </section>
   );

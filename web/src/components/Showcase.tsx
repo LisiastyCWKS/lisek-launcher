@@ -7,7 +7,7 @@ const SLIDES = [
   { id: "profil", tab: "Profile", light: "Każdy zestaw", bold: "to osobna gra", text: "Własne mody, światy, logi i ustawienia. Mod wyłączysz przełącznikiem, bez szukania pliku w folderach." },
   { id: "katalog", tab: "Katalog", light: "Mody pod ręką,", bold: "bez przeglądarki", text: "Lisek pokazuje mody z Modrinth i CurseForge dla wybranego profilu, a potem instaluje je razem z zależnościami." },
   { id: "szukanie", tab: "Zepsuty mod", light: "Znajdzie winnego", bold: "za Ciebie", text: "Uruchamia grę z kolejnymi częściami listy modów, aż wskaże ten, który psuje grę. Działa na kopii, więc Twój profil zostaje nietknięty." },
-  { id: "znajomi", tab: "Znajomi", light: "Od czatu", bold: "prosto na serwer", text: "Widzisz, kto gra, piszesz i dołączasz jednym kliknięciem. Funkcja korzysta z własnego serwera społeczności, który uruchamiasz z kodu projektu." },
+  { id: "znajomi", tab: "Znajomi", light: "Od czatu", bold: "prosto na serwer", text: "Widzisz, kto gra, piszesz i dołączasz jednym kliknięciem. Funkcja czeka na logowanie Microsoft i wymaga serwera społeczności, który uruchamiasz z kodu projektu." },
   { id: "hud", tab: "HUD w grze", light: "Informacje", bold: "tam, gdzie chcesz", text: "Lisek HUD to nasz mod dla Fabric na Minecraft 26.4.1. Prawy Shift otwiera panel, w którym włączasz i przesuwasz moduły." },
   { id: "start", tab: "Ekran startowy", light: "Twój skin", bold: "czeka na starcie", text: "Postać stoi w świecie z klocków i patrzy za kursorem. Obok jest jeden przycisk, który uruchamia ostatnio grany profil." },
 ];

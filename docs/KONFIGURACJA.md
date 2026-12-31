@@ -29,7 +29,7 @@ Postaw przed nim proxy z HTTPS (np. Caddy): launcher przyjmuje `http` tylko dla 
 
 Workflow [release.yml](../.github/workflows/release.yml) buduje instalatory na Windows, macOS i Linux po wysłaniu tagu `v<wersja>`. Launcher sprawdza aktualizacje przy starcie i instaluje tylko pliki podpisane Twoim kluczem. Bez tej konfiguracji po prostu się nie aktualizuje.
 
-Pliki wydań muszą być publiczne, więc przy prywatnym kodzie trafiają do osobnego repozytorium.
+Instalatory i zgłoszenia są w osobnym repozytorium, z którego launcher pobiera aktualizacje.
 
 1. Repozytorium na wydania już istnieje: <https://github.com/LisiastyCWKS/lisek-launcher-releases>.
 2. Wygeneruj klucz: `npx tauri signer generate -w lisek.key`. Trzymaj `lisek.key` i hasło poza repozytorium, z kopią zapasową. Po ich utracie zainstalowane launchery nie przyjmą już żadnej aktualizacji.
@@ -45,4 +45,4 @@ Pliki wydań muszą być publiczne, więc przy prywatnym kodzie trafiają do oso
 | Variable | `RELEASES_REPO` | nazwa repozytorium wydań |
 | Variable | `LISEK_MS_CLIENT_ID`, `LISEK_SOCIAL_URL` | opcjonalnie, wbudowane w wydanie |
 
-Wydanie powstaje jako szkic. Sprawdź je, dopisz listę zmian i opublikuj: dopiero wtedy dostaną je gracze. W prywatnym repozytorium minuty GitHub Actions są limitowane, a macOS zużywa je najszybciej.
+Wydanie powstaje jako szkic. Sprawdź je, dopisz listę zmian i opublikuj: dopiero wtedy dostaną je gracze.

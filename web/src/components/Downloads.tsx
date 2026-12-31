@@ -15,7 +15,7 @@ function File({ b, s }: { b: Build; s: State }) {
 const NOTES = {
   Windows: "Instalator nie ma podpisu systemowego, więc SmartScreen może pokazać ostrzeżenie.",
   macOS: "Aplikacja nie ma podpisu Apple, więc system może poprosić o dodatkową zgodę przy pierwszym uruchomieniu.",
-  Linux: "",
+  Linux: "Wersja testowa. Uruchamia się na Ubuntu 24.04 i Fedorze, ale sprawdziliśmy ją tylko na serwerach GitHuba.",
 };
 const REQ: [string, string][] = [
   ["Konto", "Microsoft z kupionym Minecraft: Java Edition"],
@@ -32,7 +32,7 @@ export function Downloads() {
   return (
     <section id="pobieranie" className="px-5 py-20 sm:px-8 lg:py-28">
       <div className="mx-auto max-w-[1200px]">
-        <Heading light="Pobierz" bold="Liska">{s.status === "none" ? "Pierwsze publiczne wydanie jest w przygotowaniu. Gdy się ukaże, pliki do pobrania pojawią się tutaj same." : ready && BUILDS.some((b) => missing(s, b)) ? "Launcher jest darmowy. Na razie działa na Windows, a wersje na pozostałe systemy są w przygotowaniu." : "Wybierz plik dla swojego systemu. Launcher jest darmowy."}</Heading>
+        <Heading light="Pobierz" bold="Liska">{s.status === "none" ? "Pierwsze publiczne wydanie jest w przygotowaniu. Gdy się ukaże, pliki do pobrania pojawią się tutaj same." : ready && BUILDS.some((b) => missing(s, b)) ? "Launcher jest darmowy. Wybierz plik dla swojego systemu. Wersji oznaczonych „wkrótce” jeszcze nie ma." : "Wybierz plik dla swojego systemu. Launcher jest darmowy."}</Heading>
         <p className="mt-6 flex items-center justify-center gap-3 text-sm text-ash"><code className="glass rounded-lg px-2.5 py-1.5 font-mono text-snow">{tag}</code>{status}</p>
         <motion.div variants={stagger} initial="hidden" whileInView="show" viewport={inView} className="mt-12 grid gap-5 lg:grid-cols-3">
           {(["Windows", "macOS", "Linux"] as const).map((os) => <Spotlight key={os}><div className="flex h-full flex-col p-6 sm:p-7"><h3 className="mb-5 text-2xl font-semibold">{os}</h3><div className="space-y-2">{BUILDS.filter((b) => b.os === os).map((b) => <File key={b.id} b={b} s={s} />)}</div>{NOTES[os] && <p className="mt-auto pt-6 text-sm leading-relaxed text-ash">{NOTES[os]}</p>}</div></Spotlight>)}

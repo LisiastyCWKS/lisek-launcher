@@ -4,6 +4,8 @@ name: macOS i Linux
 
 on:
   workflow_dispatch:
+    inputs:
+      macos: { description: "Także macOS", type: boolean, default: false }
 
 permissions:
   contents: read
@@ -13,9 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: macos-latest, name: macos, args: --target universal-apple-darwin --bundles dmg }
-          - { os: ubuntu-22.04, name: linux, args: "--bundles appimage,deb,rpm" }
+        include: ${{ fromJSON(inputs.macos && '[{"os":"macos-latest","name":"macos","args":"--target universal-apple-darwin --bundles dmg"},{"os":"ubuntu-22.04","name":"linux","args":"--bundles appimage,deb,rpm"}]' || '[{"os":"ubuntu-22.04","name":"linux","args":"--bundles appimage,deb,rpm"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -63,7 +63,7 @@ jobs:
 
   proba-macos:
     needs: budowa
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && inputs.macos }}
     strategy:
       fail-fast: false
       matrix:
@@ -114,6 +114,7 @@ jobs:
             # Biblioteki, które ma każdy zwykły pulpit, a nie ma ich pusty kontener.
             appimage) apt-get update; apt-get install -y xvfb imagemagick x11-apps procps dbus-x11 file libgl1 libegl1 libgles2 libgbm1 libgl1-mesa-dri fontconfig libfribidi0 libharfbuzz0b libasound2t64 libgpg-error0; cp "$P" /tmp/lisek.AppImage; chmod +x /tmp/lisek.AppImage; APP="/tmp/lisek.AppImage --appimage-extract-and-run" ;;
           esac
+          test ${{ matrix.name }} = appimage || grep -H '^Categories=.*Game' /usr/share/applications/Lisek*.desktop
           export LISEK_HOME="$PWD/dane" WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 DISPLAY=:9
           Xvfb :9 -screen 0 1280x860x24 & sleep 2
           dbus-run-session -- $APP > app.log 2>&1 & sleep 25

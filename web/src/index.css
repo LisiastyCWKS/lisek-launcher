@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  /* Granat i grafit z ciemnego motywu launchera. */
+  --color-ink: #0f1620;
+  --color-raised: #1a2433;
+  --color-snow: #fafafa;
+  --color-ash: #aab6c6;
+  --color-line: rgba(163, 184, 214, 0.15);
+  --color-glass: rgba(38, 51, 70, 0.55);
+  /* Kolory z ikony launchera: futro lisa i pyszczek. */
+  --color-fox: #f07b2e;
+  --color-cream: #fff3e6;
+  --ease-snap: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html { background: var(--color-ink); color-scheme: dark; scroll-behavior: smooth; }
+  html.lenis { scroll-behavior: auto; }
+  body { color: var(--color-snow); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+  h1, h2, h3 { text-wrap: balance; }
+  h1, h2 { letter-spacing: -0.035em; }
+  h3 { letter-spacing: -0.02em; }
+  p { text-wrap: pretty; }
+  section[id] { scroll-margin-top: 96px; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-fox); outline-offset: 3px; }
+  ::selection { background: var(--color-fox); color: #180b02; }
+}
+
+@utility glass {
+  background: var(--color-glass);
+  border: 1px solid var(--color-line);
+}
+@utility pixelated { image-rendering: pixelated; }
+
+.noise {
+  position: fixed; inset: 0; z-index: 60; pointer-events: none; opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@keyframes marquee { to { transform: translateX(-50%); } }
+.marquee { animation: marquee 60s linear infinite; }
+.marquee.back { animation-direction: reverse; animation-duration: 75s; }
+.marquee-row:hover .marquee { animation-play-state: paused; }
+.space-3d, .space-3d * { transform-style: preserve-3d; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, ::before, ::after { transition-duration: 0.01ms !important; animation: none !important; }
+  .marquee-row { overflow-x: auto !important; }
+}

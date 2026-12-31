@@ -10,6 +10,10 @@ mod/            Lisek HUD dla Fabric
 
 Tauri zamiast Electrona: instalator ma ok. 5 MB, a pobieranie, sumy kontrolne i procesy obsługuje Rust.
 
+## Ekran startowy
+
+`src/Home.tsx` to układ i przyciski, `src/world.ts` świat 3D (three.js), `src/skin.ts` postać zbudowana ze skina. Klocki, teksturę i domyślnego lisa rysuje kod, więc w repozytorium nie ma grafik Mojang. Scena stoi, gdy okno nie jest aktywne. Bez WebGL zostaje płaski pejzaż.
+
 ## Rdzeń
 
 | Moduł | Zadanie |
@@ -19,7 +23,9 @@ Tauri zamiast Electrona: instalator ma ok. 5 MB, a pobieranie, sumy kontrolne i 
 | `instance`, `sync`, `backup`, `import` | profile, kopiowanie ustawień, kopie światów, import |
 | `content`, `pack`, `share` | Modrinth, CurseForge, modpacki, kody profili |
 | `bisect`, `modmeta` | szukanie zepsutego moda na kopii profilu, z uwzględnieniem zależności |
+| `official` | przekazuje profil z loaderem do oficjalnego launchera, który loguje gracza i uruchamia grę |
 | `logs` | log na żywo i rozpoznawanie przyczyn awarii |
+| `skin` | publiczny skin gracza po nicku, do podglądu na ekranie startowym |
 | `social` | klient serwera społeczności |
 
 Dane leżą w katalogu aplikacji: wspólne `versions`, `libraries`, `assets`, `java` oraz osobne `instances/<id>/minecraft`. Pobrane pliki i odpowiedzi API są zachowywane, więc zainstalowany profil działa bez sieci.

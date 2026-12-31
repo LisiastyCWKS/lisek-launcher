@@ -368,7 +368,7 @@ impl Core {
                     // Okno z błędem loadera czeka na kliknięcie, więc gra sama się nie zamknie.
                     if fatal_at.is_some_and(|t| t.elapsed() > Duration::from_secs(4)) {
                         let text = tail.iter().cloned().collect::<Vec<_>>().join("\n");
-                        break (Some(true), logs::analyze(&text).problems.into_iter().next());
+                        break (Some(true), logs::analyze(&text, true).problems.into_iter().next());
                     }
                     if fatal_at.is_none() && ready_at.is_some_and(|t| t.elapsed() > Duration::from_secs(25) || t.elapsed() > Duration::from_secs(10) && last.elapsed() > Duration::from_secs(4)) {
                         break (Some(false), None);

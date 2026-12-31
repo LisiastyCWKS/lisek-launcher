@@ -16,6 +16,8 @@ pub struct Settings {
     pub share_server: bool,
     pub hide_on_launch: bool,
     pub install_hud: bool,
+    /// Nick, którego skin stoi na ekranie startowym. Służy tylko do podglądu.
+    pub skin_name: String,
 }
 
 impl Default for Settings {
@@ -31,6 +33,7 @@ impl Default for Settings {
             share_server: false,
             hide_on_launch: false,
             install_hud: true,
+            skin_name: String::new(),
         }
     }
 }

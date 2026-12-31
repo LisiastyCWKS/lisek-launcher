@@ -1,8 +1,9 @@
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { Archive, Copy, FolderOpen, MoreHorizontal, Play, Plus, RefreshCw, RotateCcw, SearchX, Share2, Square, Trash2 } from "lucide-react";
+import { Archive, Copy, FolderOpen, MoreHorizontal, Play, Plus, RefreshCw, RotateCcw, SearchX, Share2, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Backup, call, type Diagnosis, type Instance, type Item, type Kind, kindName, type Loader, loaderName, type Manifest, played, type Settings, size, type Update, when, type World } from "./api";
 import { Bisect } from "./Bisect";
+import { PlayButton, usePlay } from "./Play";
 import { Scene } from "./Scene";
 import { Confirm, Empty, Field, Icon, Modal, Switch, Tabs, useLoad, useTask, useToast } from "./ui";
 
@@ -21,7 +22,6 @@ type Tab = "content" | "worlds" | "logs" | "settings";
 export function Profile(p: Props) {
   const { inst } = p;
   const [tab, setTab] = useState<Tab>("content");
-  const [busy, run] = useTask();
   const [menu, setMenu] = useState(false);
   const [dialog, setDialog] = useState<"" | "share" | "sync" | "bisect" | "delete">("");
   const [changed, setChanged] = useState(0);
@@ -34,10 +34,8 @@ export function Profile(p: Props) {
     addEventListener("keydown", f);
     return () => { removeEventListener("pointerdown", f); removeEventListener("keydown", f); };
   }, [menu]);
-  const play = (server: string | null) => { p.clearCrash(); void run(() => call("launch", { id: inst.id, world: null, server })).then(p.reload); };
+  const s = usePlay(p), { run, official, play, playOfficial, preparing, pct } = s;
   useEffect(() => { if (p.join) { p.joined(); play(p.join); } }, [p.join]);
-  const preparing = busy && !p.running;
-  const pct = p.progress && p.progress.total ? Math.round((p.progress.done / p.progress.total) * 100) : 0;
   const act = (f: () => void) => () => { setMenu(false); f(); };
 
   return (
@@ -48,15 +46,12 @@ export function Profile(p: Props) {
           <h1>{inst.name}</h1>
           <p>Minecraft {inst.mc}, {loaderName[inst.loader]}{inst.loader_version && ` ${inst.loader_version}`}, {played(inst.play_seconds)}</p>
         </div>
-        {p.running
-          ? <button className="play stop" onClick={() => run(() => call("stop", { id: inst.id }))}><Square size={18} /> Zatrzymaj</button>
-          : p.login ? <button className="play" onClick={p.login}>Zaloguj, aby grać</button>
-          : <button className="play" disabled={busy} onClick={() => play(null)}>
-              <Play size={18} fill="currentColor" /> {preparing ? `${pct}%` : p.demo ? "Graj w demo" : "Graj"}
-            </button>}
+        <PlayButton p={p} s={s} />
         <div className="menuwrap" ref={menuRef}>
           <button className="icon big" aria-label="Więcej" aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizontal size={20} /></button>
           {menu && <div className="menu">
+            {p.demo && official && !p.login && !p.running && <button onClick={act(() => play(null))}><Play size={16} /> Graj w demo</button>}
+            {!p.demo && official && !p.running && <button onClick={act(playOfficial)}><Play size={16} /> Graj przez oficjalny launcher</button>}
             <button onClick={act(() => run(() => call("open_folder", { id: inst.id })))}><FolderOpen size={16} /> Otwórz folder</button>
             <button onClick={act(() => setDialog("share"))}><Share2 size={16} /> Udostępnij</button>
             <button onClick={act(() => setDialog("sync"))}><RefreshCw size={16} /> Kopiuj ustawienia do…</button>

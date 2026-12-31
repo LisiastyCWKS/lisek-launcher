@@ -42,6 +42,9 @@ cmd!(save_instance(instance: Instance) -> () = |c| async {
 cmd!(delete_instance(id: String) -> () = |c| c.delete_instance(&id).await);
 cmd!(duplicate_instance(id: String) -> Instance = |c| c.duplicate_instance(&id).await);
 cmd!(launch(id: String, world: Option<String>, server: Option<String>) -> () = |c| c.launch(&id, world, server).await);
+cmd!(player_skin(name: String) -> skin::Skin = |c| c.player_skin(&name).await);
+cmd!(official_available() -> bool = |_c| Ok::<_, Error>(official::available()));
+cmd!(launch_official(id: String) -> bool = |c| c.export_official(&id).await.map(|_| official::open()));
 cmd!(stop(id: String) -> () = |c| c.stop(&id).await);
 cmd!(running() -> Vec<String> = |c| Ok::<_, Error>(c.running.lock().await.keys().cloned().collect()));
 cmd!(content(id: String) -> Vec<Item> = |c| c.content(&id));
@@ -78,7 +81,7 @@ cmd!(bisect_run(id: String) -> () = |c| c.bisect_run(&id).await);
 cmd!(bisect_answer(id: String, bad: bool) -> () = |c| c.bisect_answer(&id, bad).await);
 cmd!(bisect_end(id: String, disable: Option<String>) -> () = |c| c.bisect_end(&id, disable.as_deref()).await);
 cmd!(log_files(id: String) -> Vec<logs::LogFile> = |c| c.log_files(&id));
-cmd!(read_log(id: String, name: String) -> (String, logs::Diagnosis) = |c| c.read_log(&id, &name).map(|t| { let d = logs::analyze(&t); (t, d) }));
+cmd!(read_log(id: String, name: String) -> (String, logs::Diagnosis) = |c| c.read_log(&id, &name).map(|t| { let d = logs::analyze(&t, false); (t, d) }));
 cmd!(social_connect() -> () = |c| c.social_connect().await);
 cmd!(social_disconnect() -> () = |c| async { c.social_disconnect().await; Ok::<_, Error>(()) }.await);
 cmd!(social_online() -> bool = |c| Ok::<_, Error>(c.social.lock().await.is_some()));
@@ -209,7 +212,7 @@ fn main() {
             import_code, publish_pack, detect_imports, scan_import, import_instance, sync_instances, worlds, backups, backup_world, restore_backup,
             delete_backup, log_files, read_log, social_connect, social_disconnect, social_online, social_send, social_call, upload_cape, upload_skin,
             open_folder, open_page, check_update, install_update,
-            demo_allowed, bisect_view, bisect_start, bisect_run, bisect_answer, bisect_end
+            player_skin, official_available, launch_official, demo_allowed, bisect_view, bisect_start, bisect_run, bisect_answer, bisect_end
         ])
         .run(tauri::generate_context!())
         .expect("Nie udało się uruchomić launchera");

@@ -37,6 +37,8 @@ async fn main() -> Result<()> {
         "import-pack" => println!("{}", core.install_pack_file(std::path::Path::new(arg(2))).await?.instance.id),
         "detect" => for f in import::detect() { println!("{} | {} | {} {:?}", f.launcher, f.name, f.mc, f.loader) },
         "loaders" => for l in ["fabric", "quilt", "forge", "neoforge"] { println!("{l}: {:?}", core.best_loader(Loader::parse(l).unwrap(), arg(2)).await) },
+        "skin" => { let s = core.player_skin(arg(2)).await?; println!("{} slim={} {}", s.name, s.slim, s.png.unwrap_or_default()) }
+        "official" => core.export_official(arg(2)).await?,
         "bisect" => {
             core.bisect_start(arg(2), true).await?;
             core.bisect_run(arg(2)).await?;

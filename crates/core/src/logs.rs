@@ -80,8 +80,10 @@ pub struct Diagnosis {
     pub excerpt: String,
 }
 
-/// Rozpoznaje najczęstsze przyczyny awarii.
-pub fn analyze(text: &str) -> Diagnosis {
+/// Rozpoznaje najczęstsze przyczyny awarii. Zdrowe logi też zawierają obsłużone wyjątki, więc z nich
+/// zgadujemy tylko wtedy, gdy gra naprawdę padła (`crashed` albo raport awarii w tekście).
+pub fn analyze(text: &str, crashed: bool) -> Diagnosis {
+    let crashed = crashed || text.contains("Minecraft Crash Report ----") || text.contains("A fatal error has been detected by the Java");
     let mut d = Diagnosis::default();
     let mut add = |title: &str, detail: String, fix: &str| {
         let p = Problem { title: title.into(), detail, fix: fix.into() };
@@ -125,13 +127,13 @@ pub fn analyze(text: &str) -> Diagnosis {
         let l = text.lines().find(|l| l.contains("Unrecognized")).unwrap_or("").to_string();
         add("Błędny argument JVM", l, "Popraw argumenty JVM w ustawieniach profilu.");
     }
-    if re(r"GLFW error 65542|Pixel format not accelerated|No OpenGL context|WGL: The driver does not appear|nvoglv64\.dll|atio6axx\.dll|ig\w+icd64\.dll").is_match(text) {
+    if re(r"GLFW error 65542|Pixel format not accelerated|No OpenGL context|WGL: The driver does not appear|(?m:^#\s+C\s+\[(?:nvoglv64|atio6axx|ig\w+icd64)\.dll)").is_match(text) {
         add("Problem ze sterownikiem grafiki", "Nie udało się użyć OpenGL albo sterownik zawiódł.".into(), "Zaktualizuj sterownik karty graficznej i wyłącz shadery.");
     }
     if text.contains("Sodium") && re(r"(?i)optifine").is_match(text) {
         add("Konflikt modów", "Sodium i OptiFine nie działają razem.".into(), "Zostaw jeden z nich. Dla shaderów z Sodium użyj Irisa.");
     }
-    if let Some(c) = re(r"(?:NoClassDefFoundError|ClassNotFoundException): ([\w./$]+)").captures(text).filter(|_| d_empty(text)) {
+    if let Some(c) = re(r"(?:NoClassDefFoundError|ClassNotFoundException): ([\w./$]+)").captures(text).filter(|_| crashed && d_empty(text)) {
         add("Brakuje klasy", c[1].replace('/', "."), "Zwykle to brak zależności albo mod na inną wersję gry lub loader.");
     }
     let mut mods: Vec<String> = vec![];
@@ -145,9 +147,12 @@ pub fn analyze(text: &str) -> Diagnosis {
     if !mods.is_empty() && d.problems.is_empty() {
         d.problems.push(Problem { title: "Awaria w modzie".into(), detail: format!("Podejrzane: {}", mods.join(", ")), fix: "Zaktualizuj lub wyłącz te mody.".into() });
     }
-    if d.problems.is_empty() {
+    if d.problems.is_empty() && crashed {
         let desc = re(r"(?m)^Description: (.+)$").captures(text).map(|c| c[1].to_string());
-        let ex = text.lines().find(|l| re(r"^(?:Caused by: )?[\w.$]+(?:Exception|Error)\b").is_match(l)).map(String::from);
+        let line = re(r"^(?:Caused by: )?[\w.$]+(?:Exception|Error)\b");
+        let mut all = text.lines().filter(|l| line.is_match(l));
+        // Bez raportu wcześniejsze wyjątki są zwykle nieszkodliwe, a grę kończy ostatni.
+        let ex = if desc.is_some() { all.next() } else { all.next_back() }.map(String::from);
         if desc.is_some() || ex.is_some() {
             d.problems.push(Problem {
                 title: desc.unwrap_or_else(|| "Nierozpoznany błąd".into()),
@@ -211,7 +216,7 @@ impl Core {
         let limit = since.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs() as i64;
         let file = self.log_files(id).unwrap_or_default().into_iter().find(|f| (f.name.starts_with("crash") || f.name.starts_with("hs_err")) && f.modified >= limit).map(|f| f.name);
         let report = file.as_deref().and_then(|f| self.read_log(id, f).ok()).unwrap_or_default();
-        let mut d = analyze(&format!("{report}\n{tail}"));
+        let mut d = analyze(&format!("{report}\n{tail}"), true);
         d.file = file;
         let src = if report.is_empty() { tail } else { &report };
         let lines: Vec<_> = src.lines().collect();
@@ -237,13 +242,20 @@ mod tests {
     }
     #[test]
     fn diagnoses() {
-        let t = |s: &str| analyze(s).problems.first().map(|p| p.title.clone()).unwrap_or_default();
+        let t = |s: &str| analyze(s, true).problems.first().map(|p| p.title.clone()).unwrap_or_default();
         assert_eq!(t(" - Mod 'Iris' (iris) 1.8 requires version 0.6 or later of mod 'Sodium' (sodium), which is missing!"), "Brakuje wymaganego moda");
         assert_eq!(t(" - Mod 'Iris' (iris) 1.8 requires version 0.6 of sodium, but only the wrong version is present: 0.5!"), "Zła wersja zależności");
         assert_eq!(t("\tMod ID: 'jei', Requested by: 'foo', Expected range: '[1,)', Actual version: '[MISSING]'"), "Brakuje wymaganego moda");
         assert_eq!(t("java.lang.OutOfMemoryError: Java heap space"), "Za mało pamięci RAM");
         assert_eq!(t("Mixin apply for mod foo failed foo.mixins.json"), "Mod nie pasuje do gry lub innego moda");
-        assert_eq!(analyze("java.lang.UnsupportedClassVersionError: a (class file version 65.0)").problems[0].detail, "Potrzebna jest Java 21 lub nowsza.");
-        assert!(analyze("wszystko dobrze").problems.is_empty());
+        assert_eq!(analyze("java.lang.UnsupportedClassVersionError: a (class file version 65.0)", true).problems[0].detail, "Potrzebna jest Java 21 lub nowsza.");
+        assert!(analyze("wszystko dobrze", true).problems.is_empty());
+        let handled = "[main/WARN]: x\noshi.Win32Exception: kod 87\n[main/INFO]: gra działa\njava.lang.IllegalStateException: koniec";
+        assert!(analyze(handled, false).problems.is_empty());
+        assert_eq!(analyze(handled, true).problems[0].detail, "java.lang.IllegalStateException: koniec");
+        assert_eq!(analyze("---- Minecraft Crash Report ----\nDescription: Rendering\njava.lang.X: a", false).problems[0].title, "Rendering");
+        // Sodium wypisuje ścieżkę sterownika przy każdym starcie. Winny jest dopiero w raporcie awarii Javy.
+        assert!(analyze(r"[main/INFO]: Found graphics adapter: AdapterInfo{vendor=NVIDIA, openglIcdFilePath='C:\nv_dispi\nvoglv64.dll'}", false).problems.is_empty());
+        assert_eq!(t("# Problematic frame:\n# C  [nvoglv64.dll+0x1a2b3c]"), "Problem ze sterownikiem grafiki");
     }
 }

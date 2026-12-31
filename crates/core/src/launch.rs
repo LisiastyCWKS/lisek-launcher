@@ -291,7 +291,7 @@ impl Core {
     }
 
     /// Wgrywa wbudowany mod HUD do zgodnego profilu Fabric. Plik leży w katalogu `hud` launchera.
-    async fn ensure_hud(&self, i: &instance::Instance) -> Result<()> {
+    pub(crate) async fn ensure_hud(&self, i: &instance::Instance) -> Result<()> {
         if i.loader != Loader::Fabric {
             return Ok(());
         }

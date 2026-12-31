@@ -11,14 +11,17 @@ const inst = (id: string, name: string, mc: string, loader: Instance["loader"], 
 let bis: BisectView | null = null;
 let list = [inst("przetrwanie", "Przetrwanie z ekipą", "26.4.1", "fabric", 190000), inst("magia", "Magia i maszyny", "1.21.1", "neoforge", 42000), inst("klasyk", "Klasyk 1.7.10", "1.7.10", "forge", 0), inst("czysty", "Czysta gra", "26.4.1", "vanilla", 4000)];
 const src = (title: string, number: string) => ({ provider: "modrinth", project: title, version: "x", title, icon: null, number });
-let settings = { theme: "system", memory_mb: 4096, jvm_args: "", ms_client_id: "", curseforge_key: "", social_url: "", share_position: false, share_server: false, hide_on_launch: false, install_hud: true };
+let settings = { theme: "system", memory_mb: 4096, jvm_args: "", ms_client_id: "", curseforge_key: "", social_url: "", share_position: false, share_server: false, hide_on_launch: false, install_hud: true, skin_name: "" };
 
 export function mock(cmd: string, a: Record<string, any>): unknown {
   switch (cmd) {
     case "get_settings": return settings;
     case "save_settings": settings = a.settings; return;
-    case "demo_allowed": return true;
-    case "accounts": return [{ uuid: "1", name: "Przyklad", active: true }];
+    case "player_skin":
+      if (a.name === "brak") throw "Nie ma gracza o nicku brak";
+      return import("./skin").then(({ foxSkin }) => ({ name: a.name, png: foxSkin().toDataURL(), slim: true }));
+    case "demo_allowed": case "official_available": case "launch_official": return true;
+    case "accounts": return location.hash === "#gosc" ? [] : [{ uuid: "1", name: "Przyklad", active: true }];
     case "instances": return [...list];
     case "manifest": return { latest: { release: "26.4.1" }, versions: ["26.4.1", "26.3", "1.21.1", "1.20.1", "1.12.2", "1.7.10"].map((id) => ({ id, type: "release", releaseTime: "" })) };
     case "loader_versions": return [{ version: "0.20.1", stable: true }, { version: "0.20.0", stable: false }];

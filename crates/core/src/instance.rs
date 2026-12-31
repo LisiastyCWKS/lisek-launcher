@@ -99,6 +99,7 @@ impl Core {
         }
         self.instance(id)?;
         self.bisect_end(id, None).await?;
+        let _ = self.forget_official(id);
         std::fs::remove_dir_all(self.instance_dir(id)?)?;
         Ok(())
     }

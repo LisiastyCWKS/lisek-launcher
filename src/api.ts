@@ -12,7 +12,7 @@ export interface Instance {
 }
 export interface Settings {
   theme: "system" | "light" | "dark"; memory_mb: number; jvm_args: string; ms_client_id: string; curseforge_key: string;
-  social_url: string; share_position: boolean; share_server: boolean; hide_on_launch: boolean; install_hud: boolean;
+  social_url: string; share_position: boolean; share_server: boolean; hide_on_launch: boolean; install_hud: boolean; skin_name: string;
 }
 export interface Account { uuid: string; name: string; active: boolean }
 export interface Manifest { latest: Record<string, string>; versions: { id: string; type: string; releaseTime: string }[] }

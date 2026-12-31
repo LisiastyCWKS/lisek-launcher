@@ -1,21 +1,27 @@
 import "@fontsource-variable/onest";
 import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
-import { Compass, Download, Plus, Settings as Cog, Shirt, Users } from "lucide-react";
+import { Compass, Download, House, LogIn, Plus, Settings as Cog, Shirt, Users } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { getVersion } from "@tauri-apps/api/app";
 import { type Account, type AppUpdate, call, type CoreEvent, type Diagnosis, type Installed, type Instance, type Kind, loaderName, native, onCore, type Settings } from "./api";
 import { Browse, NewProfile, SettingsPage, Social, Wardrobe } from "./Pages";
+import { Home } from "./Home";
 import { type LogLine, Profile } from "./Profile";
 import { Scene } from "./Scene";
 import "./style.css";
 import { Empty, Modal, Toast } from "./ui";
 
-type Page = "profile" | "browse" | "social" | "wardrobe" | "settings";
+type Page = "home" | "profile" | "browse" | "social" | "wardrobe" | "settings";
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+/** Płynne przejście między stronami. Bez wsparcia silnika strona zmienia się od razu. */
+const morph = (f: () => void) => { if (document.startViewTransition && !still.matches && !document.hidden) document.startViewTransition(() => flushSync(f)); else f(); };
 const dark = matchMedia("(prefers-color-scheme: dark)");
 
 function App() {
-  const [page, setPage] = useState<Page>("profile");
+  const [page, show] = useState<Page>("home");
+  const setPage = useCallback((p: Page) => morph(() => show(p)), []);
   const [kind, setKind] = useState<Kind>("mod");
   const [instances, setInstances] = useState<Instance[] | null>(null);
   const [current, setCurrent] = useState("");
@@ -85,29 +91,36 @@ function App() {
   const account = accounts.find((a) => a.active);
   const done = async (r: Installed) => { await reload(); setCurrent(r.instance.id); setPage("profile"); setCreating(null); setManual(r.manual); toast(`Profil „${r.instance.name}” jest gotowy`); };
   const login = () => { setLogging(true); void call<Account>("login").then((a) => toast(`Zalogowano jako ${a.name}`), (e) => toast(String(e), true)).finally(() => { setLogging(false); loadAccounts(); }); };
-  const nav = (p: Page, I: typeof Cog, label: string) => <button aria-current={page === p ? "page" : undefined} onClick={() => setPage(p)}><I size={18} /> {label}</button>;
+  const save = async (s: Settings) => { await call("save_settings", { settings: s }); setSettings(s); };
+  const open = (id: string) => morph(() => { setCurrent(id); show("profile"); });
+  const home = page === "home";
+  const play = { running: !!inst && running.includes(inst.id), demo: !account, login: account || demoAllowed ? undefined : login, progress: inst && progress[inst.id], reload,
+    clearCrash: () => { if (inst) setCrash(({ [inst.id]: _, ...c }) => c); } };
+  const nav = (p: Page, I: typeof Cog, label: string) => <button aria-current={page === p ? "page" : undefined} onClick={() => setPage(p)}><I size={home ? 21 : 18} /> <span>{label}</span></button>;
 
   return (
     <Toast.Provider value={toast}>
-      <nav className="side" aria-label="Nawigacja">
+      <nav className={home ? "side rail" : "side"} aria-label="Nawigacja">
+        <div className="links">{nav("home", House, "Start")}{nav("browse", Compass, "Katalog")}{nav("social", Users, "Znajomi")}{nav("wardrobe", Shirt, "Szafka")}{nav("settings", Cog, "Ustawienia")}</div>
+        {!home && <>
         <div className="heading"><span>Profile</span><button className="icon" aria-label="Nowy profil" onClick={() => setCreating("")}><Plus size={18} /></button></div>
         <div className="profiles">{instances.map((i) => (
-          <button key={i.id} aria-current={page === "profile" && i.id === inst?.id ? "page" : undefined} onClick={() => { setCurrent(i.id); setPage("profile"); }}>
+          <button key={i.id} aria-current={page === "profile" && i.id === inst?.id ? "page" : undefined} onClick={() => open(i.id)}>
             <Scene seed={i.id} night={night} cols={14} rows={14} /><span><b>{i.name}</b><small>{running.includes(i.id) ? "Gra uruchomiona" : `${i.mc} ${loaderName[i.loader]}`}</small></span></button>
-        ))}</div>
-        <div className="links">{nav("browse", Compass, "Katalog")}{nav("social", Users, "Znajomi")}{nav("wardrobe", Shirt, "Szafka")}{nav("settings", Cog, "Ustawienia")}</div>
-        {update && <button className="update" onClick={() => setAsking(true)}><Download size={16} /> {progress.update ? `Pobieranie ${progress.update.total ? Math.round((progress.update.done / progress.update.total) * 100) : 0}%` : `Zaktualizuj do ${update.version}`}</button>}
-        <div className="who">{account ? <><b>{account.name}</b><small>Zalogowano</small></> : <button className="primary" disabled={logging} onClick={login}>{logging ? "Dokończ w przeglądarce…" : "Zaloguj przez Microsoft"}</button>}</div>
+        ))}</div></>}
+        {update && <button className="update" onClick={() => setAsking(true)}><Download size={home ? 21 : 16} /> <span>{progress.update ? `${home ? "" : "Pobieranie "}${progress.update.total ? Math.round((progress.update.done / progress.update.total) * 100) : 0}%` : home ? "Aktualizuj" : `Zaktualizuj do ${update.version}`}</span></button>}
+        <div className="who">{home ? !account && <button disabled={logging} onClick={login}><LogIn size={21} /> <span>{logging ? "Czekam…" : "Zaloguj"}</span></button> : account ? <><b>{account.name}</b><small>Zalogowano</small></> : <button className="primary" disabled={logging} onClick={login}>{logging ? "Dokończ w przeglądarce…" : "Zaloguj przez Microsoft"}</button>}</div>
       </nav>
       <main>
+        {home && <Home {...play} inst={inst} all={instances} settings={settings} night={night} account={account} crashed={!!inst && !!crash[inst.id]} pick={setCurrent} open={open} create={() => setCreating("")} save={save} />}
         {page === "profile" && (inst
-          ? <Profile inst={inst} all={instances} settings={settings} night={night} running={running.includes(inst.id)} demo={!account} login={account || demoAllowed ? undefined : login} progress={progress[inst.id]} logs={logs[inst.id] ?? []}
-              crash={crash[inst.id]} clearCrash={() => setCrash(({ [inst.id]: _, ...c }) => c)} reload={reload} browse={(k) => { setKind(k); setPage("browse"); }} removed={() => { setCurrent(""); void reload(); }} join={join} joined={() => setJoin("")} />
+          ? <Profile inst={inst} all={instances} settings={settings} night={night} {...play} logs={logs[inst.id] ?? []}
+              crash={crash[inst.id]} browse={(k) => { setKind(k); setPage("browse"); }} removed={() => { setCurrent(""); void reload(); }} join={join} joined={() => setJoin("")} />
           : <section className="page welcome"><Scene seed="witaj" night={night} cols={110} rows={40} /><h1>Zbuduj pierwszy profil</h1><p>Profil to osobna gra: własna wersja, mody, światy i ustawienia.</p><button className="play" onClick={() => setCreating("")}><Plus size={18} /> Nowy profil</button></section>)}
         {page === "browse" && <Browse inst={inst} all={instances} kind={kind} pick={setCurrent} done={done} />}
         {page === "social" && <Social settings={settings} account={account} events={social} all={instances} onJoin={(id, a) => { setCurrent(id); setPage("profile"); setJoin(a); }} goSettings={() => setPage("settings")} />}
         {page === "wardrobe" && <Wardrobe account={account} />}
-        {page === "settings" && <SettingsPage settings={settings} accounts={accounts} save={async (s) => { await call("save_settings", { settings: s }); setSettings(s); }} reloadAccounts={loadAccounts} login={login} version={version} update={update} setUpdate={setUpdate} />}
+        {page === "settings" && <SettingsPage settings={settings} accounts={accounts} save={save} reloadAccounts={loadAccounts} login={login} version={version} update={update} setUpdate={setUpdate} />}
       </main>
       {creating !== null && <NewProfile key={creating} code={creating} onClose={() => setCreating(null)} done={done} />}
       {asking && update && <Modal title={`Wersja ${update.version}`} onClose={() => setAsking(false)}>

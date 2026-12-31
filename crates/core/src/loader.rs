@@ -150,8 +150,7 @@ impl Core {
         Ok(child.merge(base))
     }
 
-    async fn install_forge(&self, task: &str, base: &VersionInfo, mc: &str, loader: Loader, lv: &str, out: &Path) -> Result<()> {
-        let libs_dir = self.dir("libraries");
+    async fn forge_installer(&self, mc: &str, loader: Loader, lv: &str) -> Result<PathBuf> {
         let mut urls = vec![];
         let file;
         if loader == Loader::Forge {
@@ -169,6 +168,30 @@ impl Core {
         }
         let installer = util::safe_name(&self.dir("cache"), &file)?;
         self.http.download(&Download { urls, path: installer.clone(), ..Default::default() }).await?;
+        Ok(installer)
+    }
+
+    /// Pliki loadera, których inny launcher nie pobierze sam: powstały u nas albo były w instalatorze.
+    pub(crate) async fn forge_files(&self, mc: &str, loader: Loader, lv: &str) -> Result<Vec<String>> {
+        let installer = self.forge_installer(mc, loader, lv).await?;
+        let profile: Value = serde_json::from_slice(&util::zip_read(&installer, "install_profile.json")?)?;
+        let mut out = vec![];
+        if let Some(c) = profile["install"]["path"].as_str() {
+            out.push(maven_path(c)?);
+        }
+        let data = profile["data"].as_object().into_iter().flatten().filter_map(|(_, v)| v["client"].as_str());
+        for c in data.filter_map(|c| c.strip_prefix('[')?.strip_suffix(']')) {
+            out.push(maven_path(c)?);
+        }
+        for l in serde_json::from_value::<Vec<Library>>(profile["libraries"].clone()).unwrap_or_default() {
+            out.push(l.downloads.and_then(|d| d.artifact?.path).map_or_else(|| maven_path(&l.name), Ok)?);
+        }
+        Ok(out)
+    }
+
+    async fn install_forge(&self, task: &str, base: &VersionInfo, mc: &str, loader: Loader, lv: &str, out: &Path) -> Result<()> {
+        let libs_dir = self.dir("libraries");
+        let installer = self.forge_installer(mc, loader, lv).await?;
         let profile: Value = serde_json::from_slice(&util::zip_read(&installer, "install_profile.json")?)?;
 
         // Format sprzed 1.13: gotowy opis wersji i jeden plik uniwersalny.

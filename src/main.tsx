@@ -42,6 +42,8 @@ function App() {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), bad ? 9000 : 3500);
   }, []);
   const reload = useCallback(async () => setInstances(await call<Instance[]>("instances")), []);
+  const [demoAllowed, setDemoAllowed] = useState(false);
+  useEffect(() => void call<boolean>("demo_allowed").then(setDemoAllowed), []);
   const loadAccounts = useCallback(() => void call<Account[]>("accounts").then(setAccounts, (e) => toast(String(e), true)), [toast]);
 
   const buf = useRef<Record<string, LogLine[]>>({});
@@ -99,7 +101,7 @@ function App() {
       </nav>
       <main>
         {page === "profile" && (inst
-          ? <Profile inst={inst} all={instances} settings={settings} night={night} running={running.includes(inst.id)} demo={!account} progress={progress[inst.id]} logs={logs[inst.id] ?? []}
+          ? <Profile inst={inst} all={instances} settings={settings} night={night} running={running.includes(inst.id)} demo={!account} login={account || demoAllowed ? undefined : login} progress={progress[inst.id]} logs={logs[inst.id] ?? []}
               crash={crash[inst.id]} clearCrash={() => setCrash(({ [inst.id]: _, ...c }) => c)} reload={reload} browse={(k) => { setKind(k); setPage("browse"); }} removed={() => { setCurrent(""); void reload(); }} join={join} joined={() => setJoin("")} />
           : <section className="page welcome"><Scene seed="witaj" night={night} cols={110} rows={40} /><h1>Zbuduj pierwszy profil</h1><p>Profil to osobna gra: własna wersja, mody, światy i ustawienia.</p><button className="play" onClick={() => setCreating("")}><Plus size={18} /> Nowy profil</button></section>)}
         {page === "browse" && <Browse inst={inst} all={instances} kind={kind} pick={setCurrent} done={done} />}

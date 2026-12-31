@@ -27,6 +27,7 @@ macro_rules! cmd {
 
 cmd!(get_settings() -> Settings = |c| Ok::<_, Error>(c.settings()));
 cmd!(save_settings(settings: Settings) -> () = |c| c.save_settings(&settings));
+cmd!(demo_allowed() -> bool = |_c| Ok::<_, Error>(auth::DEMO));
 cmd!(accounts() -> Vec<auth::AccountView> = |c| c.accounts());
 cmd!(select_account(uuid: String) -> () = |c| c.select_account(&uuid));
 cmd!(remove_account(uuid: String) -> () = |c| c.remove_account(&uuid));
@@ -208,7 +209,7 @@ fn main() {
             import_code, publish_pack, detect_imports, scan_import, import_instance, sync_instances, worlds, backups, backup_world, restore_backup,
             delete_backup, log_files, read_log, social_connect, social_disconnect, social_online, social_send, social_call, upload_cape, upload_skin,
             open_folder, open_page, check_update, install_update,
-            bisect_view, bisect_start, bisect_run, bisect_answer, bisect_end
+            demo_allowed, bisect_view, bisect_start, bisect_run, bisect_answer, bisect_end
         ])
         .run(tauri::generate_context!())
         .expect("Nie udało się uruchomić launchera");

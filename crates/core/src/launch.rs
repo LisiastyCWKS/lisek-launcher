@@ -198,8 +198,11 @@ impl Core {
         Ok((java, args))
     }
 
-    /// Uruchamia grę. Bez konta działa wyłącznie oficjalny tryb demo.
+    /// Uruchamia grę. Bez konta działa wyłącznie oficjalne demo, i to tylko w wersji deweloperskiej.
     pub async fn launch(&self, id: &str, quick_world: Option<String>, quick_server: Option<String>) -> Result<()> {
+        if !auth::DEMO && self.active_account().await?.is_none() {
+            bail!("Zaloguj się przez Microsoft, aby grać");
+        }
         if let Some(q) = &quick_server {
             // Adres może pochodzić od znajomego.
             if !valid_address(q) {

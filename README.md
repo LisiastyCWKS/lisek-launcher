@@ -1,6 +1,8 @@
 # Lisek Launcher
 
-Launcher Minecrafta (Java Edition) na Windows, macOS i Linux. Interfejs: Tauri 2 i React. Rdzeń: Rust. Mod w grze: Fabric. Nieoficjalny, niepowiązany z Mojang ani Microsoft.
+Launcher Minecrafta (Java Edition) na Windows, macOS i Linux. Interfejs: Tauri 2 i React. Rdzeń: Rust. Mod w grze: Fabric.
+
+**NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
 
 ## Uruchomienie
 
@@ -13,7 +15,7 @@ npm run tauri dev                     # tryb deweloperski
 npm run tauri build                   # instalator w target/release/bundle
 ```
 
-Logowanie, CurseForge i społeczność wymagają konfiguracji: [docs/KONFIGURACJA.md](docs/KONFIGURACJA.md). Bez konta działa oficjalne demo gry.
+Logowanie, CurseForge i społeczność wymagają konfiguracji: [docs/KONFIGURACJA.md](docs/KONFIGURACJA.md). Bez konta działa tylko oficjalne demo gry, i to wyłącznie w wersji bez wbudowanego identyfikatora aplikacji Microsoft.
 
 ## Testy
 

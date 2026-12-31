@@ -37,7 +37,15 @@ impl Default for Settings {
 
 impl Core {
     pub fn settings(&self) -> Settings {
-        util::read_json(&self.root.join("settings.json")).unwrap_or_default()
+        let mut s: Settings = util::read_json(&self.root.join("settings.json")).unwrap_or_default();
+        // Puste pole zapisane przez starszą wersję nie może zasłonić wartości wbudowanej w nową.
+        let d = Settings::default();
+        for (v, d) in [(&mut s.ms_client_id, d.ms_client_id), (&mut s.curseforge_key, d.curseforge_key), (&mut s.social_url, d.social_url)] {
+            if v.trim().is_empty() {
+                *v = d;
+            }
+        }
+        s
     }
     pub fn save_settings(&self, s: &Settings) -> Result<()> {
         util::write_atomic(&self.root.join("settings.json"), &serde_json::to_vec_pretty(s)?)

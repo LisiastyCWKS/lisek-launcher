@@ -9,6 +9,8 @@ import { Confirm, Empty, Field, Icon, Modal, Switch, Tabs, useLoad, useTask, use
 export interface LogLine { level: string; line: string }
 interface Props {
   inst: Instance; all: Instance[]; settings: Settings; night: boolean; running: boolean; demo: boolean;
+  /** Podane, gdy przed grą trzeba się zalogować. */
+  login?: () => void;
   progress?: { stage: string; done: number; total: number }; logs: LogLine[];
   crash?: Diagnosis; clearCrash: () => void; reload: () => Promise<void>; browse: (kind: Kind) => void; removed: () => void;
   /** Serwer, z którym połączyć grę zaraz po otwarciu profilu. */
@@ -48,6 +50,7 @@ export function Profile(p: Props) {
         </div>
         {p.running
           ? <button className="play stop" onClick={() => run(() => call("stop", { id: inst.id }))}><Square size={18} /> Zatrzymaj</button>
+          : p.login ? <button className="play" onClick={p.login}>Zaloguj, aby grać</button>
           : <button className="play" disabled={busy} onClick={() => play(null)}>
               <Play size={18} fill="currentColor" /> {preparing ? `${pct}%` : p.demo ? "Graj w demo" : "Graj"}
             </button>}

@@ -4,11 +4,12 @@
 
 Każdy launcher potrzebuje własnego, publicznego identyfikatora aplikacji.
 
-1. W [Microsoft Entra](https://entra.microsoft.com) zarejestruj aplikację. Obsługiwane konta: osobiste konta Microsoft.
-2. W „Authentication” dodaj platformę „Mobile and desktop applications” z adresem `http://localhost`.
-3. Włącz „Allow public client flows”. Sekret nie jest potrzebny.
-4. Złóż wniosek o dostęp do API Minecrafta: <https://aka.ms/mce-reviewappid>. Do czasu zgody Mojang zwraca błąd 403.
-5. Wklej identyfikator w Ustawieniach albo wbuduj go: `LISEK_MS_CLIENT_ID=... npm run tauri build`.
+1. Osobiste konto Microsoft potrzebuje własnego katalogu Entra. Jeśli go nie masz, załóż darmowe konto na <https://azure.microsoft.com/free>. Katalog powstaje przy rejestracji.
+2. W [Microsoft Entra](https://entra.microsoft.com) otwórz „Entra ID → App registrations → New registration”. Nazwa: `Lisek Launcher`. Obsługiwane konta: „Personal accounts only”.
+3. W „Authentication” dodaj platformę „Mobile and desktop applications” z adresem `http://localhost`. Sekret nie jest potrzebny.
+4. Z „Overview” skopiuj „Application (client) ID” i „Directory (tenant) ID”. To identyfikatory, nie hasła.
+5. Wyślij [formularz AppID Review](https://aka.ms/mce-reviewappid). Gotowe odpowiedzi: [WNIOSEK-MOJANG.md](WNIOSEK-MOJANG.md). Do czasu zgody Mojang zwraca błąd 403.
+6. Wklej identyfikator w Ustawieniach albo wbuduj go: `LISEK_MS_CLIENT_ID=... npm run tauri build`. Wersja z wbudowanym identyfikatorem nie uruchamia demo bez konta, bo tego wymaga Mojang.
 
 Tokeny są szyfrowane AES-256-GCM w `accounts.bin`, a klucz leży w systemowym magazynie haseł. Trafiają tylko do Microsoft i Mojang.
 
@@ -30,7 +31,7 @@ Workflow [release.yml](../.github/workflows/release.yml) buduje instalatory na W
 
 Pliki wydań muszą być publiczne, więc przy prywatnym kodzie trafiają do osobnego repozytorium.
 
-1. Utwórz publiczne repozytorium na same wydania, z plikiem README na gałęzi `main`.
+1. Repozytorium na wydania już istnieje: <https://github.com/LisiastyCWKS/lisek-launcher-releases>.
 2. Wygeneruj klucz: `npx tauri signer generate -w lisek.key`. Trzymaj `lisek.key` i hasło poza repozytorium, z kopią zapasową. Po ich utracie zainstalowane launchery nie przyjmą już żadnej aktualizacji.
 3. Utwórz token GitHub (fine-grained) z prawem „Contents: read and write” tylko do repozytorium wydań.
 4. W ustawieniach repozytorium z kodem, w „Secrets and variables → Actions”, dodaj:

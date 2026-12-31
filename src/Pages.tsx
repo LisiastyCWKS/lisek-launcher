@@ -221,6 +221,7 @@ export function SettingsPage({ settings, accounts, save, reloadAccounts, login, 
       <h3>Launcher</h3>
       <div className="line"><div><b>Wersja {version}</b><small>{update ? `Dostępna jest wersja ${update.version}.` : "Launcher sprawdza aktualizacje przy starcie."}</small></div>
         <button disabled={busy} onClick={() => run(async () => { const u = await call<AppUpdate | null>("check_update"); setUpdate(u); if (!u) toast("Masz najnowszą wersję"); })}>Sprawdź aktualizacje</button></div>
+      <p><small>Nieoficjalny produkt, niezatwierdzony przez Mojang ani Microsoft i z nimi niepowiązany. NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.</small></p>
     </section>
   );
 }

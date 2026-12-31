@@ -17,6 +17,7 @@ export function mock(cmd: string, a: Record<string, any>): unknown {
   switch (cmd) {
     case "get_settings": return settings;
     case "save_settings": settings = a.settings; return;
+    case "demo_allowed": return true;
     case "accounts": return [{ uuid: "1", name: "Przyklad", active: true }];
     case "instances": return [...list];
     case "manifest": return { latest: { release: "26.4.1" }, versions: ["26.4.1", "26.3", "1.21.1", "1.20.1", "1.12.2", "1.7.10"].map((id) => ({ id, type: "release", releaseTime: "" })) };

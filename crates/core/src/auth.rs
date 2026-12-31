@@ -12,6 +12,12 @@ use sha2::Digest;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 const AUTHORITY: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0";
+/// Demo bez konta działa tylko w wersjach deweloperskich. Mojang wymaga logowania przed grą,
+/// więc wydanie z wbudowanym identyfikatorem aplikacji go nie uruchomi.
+pub const DEMO: bool = match option_env!("LISEK_MS_CLIENT_ID") {
+    Some(id) => id.is_empty(),
+    None => true,
+};
 const SCOPE: &str = "XboxLive.signin offline_access";
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -201,6 +207,8 @@ impl Core {
             .await?;
         if let Some(e) = xsts["XErr"].as_u64() {
             bail!(match e {
+                2148916227 => "To konto jest zablokowane w Xbox Live.",
+                2148916236 | 2148916237 => "To konto wymaga potwierdzenia wieku na xbox.com.",
                 2148916233 => "To konto Microsoft nie ma profilu Xbox. Utwórz go na xbox.com i spróbuj ponownie.",
                 2148916235 => "Xbox Live jest niedostępny w kraju tego konta.",
                 2148916238 => "To konto dziecka. Dorosły musi dodać je do rodziny Microsoft.",

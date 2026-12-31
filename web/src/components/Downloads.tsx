@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { ArrowDownToLine, ExternalLink } from "lucide-react";
 import { inView, rise, stagger } from "../lib/motion";
 import { assetOf, type Build, BUILDS, mb, type State, useRelease } from "../lib/releases";
-import { GITHUB, RELEASES, VERSION } from "../lib/site";
+import { DOWNLOADS, RELEASES, VERSION } from "../lib/site";
 import { Button, external, Heading, Spotlight } from "./ui";
 
 function File({ b, s }: { b: Build; s: State }) {
@@ -38,7 +38,7 @@ export function Downloads() {
         </motion.div>
         <motion.div variants={stagger} initial="hidden" whileInView="show" viewport={inView} className="mt-14 grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-20">
           <motion.div variants={rise}><h3 className="text-xl font-semibold">Wymagania</h3><dl className="mt-4">{REQ.map(([k, v]) => <div key={k} className="grid grid-cols-[6rem_1fr] gap-4 border-t border-line py-3.5"><dt className="text-ash">{k}</dt><dd>{v}</dd></div>)}</dl></motion.div>
-          <motion.div variants={rise}><h3 className="text-xl font-semibold">Skąd pobierać</h3><p className="mt-4 leading-relaxed text-ash">Jedyne oficjalne źródło to repozytorium wydań na GitHubie. Tam też zgłosisz błąd i zobaczysz listę zmian.</p><Button href={ready ? RELEASES : GITHUB} {...external} className="mt-6">{ready ? "Wszystkie wydania" : "Obserwuj projekt na GitHubie"}<ExternalLink size={16} /></Button></motion.div>
+          <motion.div variants={rise}><h3 className="text-xl font-semibold">Skąd pobierać</h3><p className="mt-4 leading-relaxed text-ash">Jedyne oficjalne źródło to repozytorium wydań na GitHubie. Tam też zgłosisz błąd i zobaczysz listę zmian.</p><Button href={ready ? RELEASES : DOWNLOADS} {...external} className="mt-6">{ready ? "Wszystkie wydania" : "Obserwuj projekt na GitHubie"}<ExternalLink size={16} /></Button></motion.div>
         </motion.div>
       </div>
     </section>

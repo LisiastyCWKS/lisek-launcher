@@ -1,7 +1,7 @@
 import { GITHUB, ISSUES, LICENSE, NAV, RELEASES } from "../lib/site";
 import { external } from "./ui";
 
-const LINKS = [["GitHub", GITHUB], ["Wydania", RELEASES], ["Zgłoś błąd", ISSUES], ["Licencja", LICENSE]] as const;
+const LINKS = [["Kod źródłowy", GITHUB], ["Wydania", RELEASES], ["Zgłoś błąd", ISSUES], ["Licencja", LICENSE]] as const;
 
 export function Footer() {
   return (

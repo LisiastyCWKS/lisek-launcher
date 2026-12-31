@@ -35,6 +35,8 @@ export type Build = (typeof BUILDS)[number];
 export function assetOf(s: State, b: Build) {
   return s.status === "ready" ? s.release.assets.find((a) => b.match.test(a.name)) : undefined;
 }
+/** Wydanie jest, ale nie zawiera pliku dla tego systemu. */
+export const missing = (s: State, b: Build) => s.status === "ready" && !assetOf(s, b);
 /** Bezpośredni plik, gdy wydanie istnieje. W innym razie sekcja z informacją o stanie wydań. */
-export const hrefOf = (s: State, b: Build) => assetOf(s, b)?.browser_download_url ?? (s.status === "ready" || s.status === "error" ? RELEASES : "#pobieranie");
+export const hrefOf = (s: State, b: Build) => assetOf(s, b)?.browser_download_url ?? (s.status === "error" ? RELEASES : "#pobieranie");
 export const mb = (n: number) => (n / 1048576).toLocaleString("pl-PL", { maximumFractionDigits: 1 }) + " MB";

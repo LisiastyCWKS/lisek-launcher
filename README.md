@@ -15,7 +15,7 @@ npm run tauri dev                     # tryb deweloperski
 npm run tauri build                   # instalator w target/release/bundle
 ```
 
-Logowanie, CurseForge i społeczność wymagają konfiguracji: [docs/KONFIGURACJA.md](docs/KONFIGURACJA.md). Bez niej w pełną wersję gra się przez oficjalny launcher Minecrafta: Lisek dodaje do niego swój profil z modami. Bez konta działa tylko oficjalne demo gry, i to wyłącznie w wersji bez wbudowanego identyfikatora aplikacji Microsoft.
+Logowanie, CurseForge i społeczność wymagają konfiguracji: [docs/KONFIGURACJA.md](docs/KONFIGURACJA.md). Bez niej w pełną wersję gra się przez oficjalny launcher Minecrafta: Lisek dodaje do niego swój profil z modami. Wydania nie uruchamiają gry bez konta. Oficjalne demo gry działa tylko w wersji deweloperskiej.
 
 ## Strona internetowa
 

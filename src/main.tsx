@@ -109,7 +109,7 @@ function App() {
             <Scene seed={i.id} night={night} cols={14} rows={14} /><span><b>{i.name}</b><small>{running.includes(i.id) ? "Gra uruchomiona" : `${i.mc} ${loaderName[i.loader]}`}</small></span></button>
         ))}</div></>}
         {update && <button className="update" onClick={() => setAsking(true)}><Download size={home ? 21 : 16} /> <span>{progress.update ? `${home ? "" : "Pobieranie "}${progress.update.total ? Math.round((progress.update.done / progress.update.total) * 100) : 0}%` : home ? "Aktualizuj" : `Zaktualizuj do ${update.version}`}</span></button>}
-        <div className="who">{home ? !account && <button disabled={logging} onClick={login}><LogIn size={21} /> <span>{logging ? "Czekam…" : "Zaloguj"}</span></button> : account ? <><b>{account.name}</b><small>Zalogowano</small></> : <button className="primary" disabled={logging} onClick={login}>{logging ? "Dokończ w przeglądarce…" : "Zaloguj przez Microsoft"}</button>}</div>
+        <div className="who">{home ? !account && !!settings.ms_client_id && <button disabled={logging} onClick={login}><LogIn size={21} /> <span>{logging ? "Czekam…" : "Zaloguj"}</span></button> : account ? <><b>{account.name}</b><small>Zalogowano</small></> : !settings.ms_client_id ? <small>Grasz przez oficjalny launcher Minecraft.</small> : <button className="primary" disabled={logging} onClick={login}>{logging ? "Dokończ w przeglądarce…" : "Zaloguj przez Microsoft"}</button>}</div>
       </nav>
       <main>
         {home && <Home {...play} inst={inst} all={instances} settings={settings} night={night} account={account} crashed={!!inst && !!crash[inst.id]} pick={setCurrent} open={open} create={() => setCreating("")} save={save} />}

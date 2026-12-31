@@ -34,6 +34,8 @@ export function Profile(p: Props) {
     addEventListener("keydown", f);
     return () => { removeEventListener("pointerdown", f); removeEventListener("keydown", f); };
   }, [menu]);
+  const toast = useToast();
+  const bisect = () => (p.login ? toast("Szukanie zepsutego moda ruszy razem z logowaniem w Lisku.") : setDialog("bisect"));
   const s = usePlay(p), { run, official, play, playOfficial, preparing, pct } = s;
   useEffect(() => { if (p.join) { p.joined(); play(p.join); } }, [p.join]);
   const act = (f: () => void) => () => { setMenu(false); f(); };
@@ -56,13 +58,13 @@ export function Profile(p: Props) {
             <button onClick={act(() => setDialog("share"))}><Share2 size={16} /> Udostępnij</button>
             <button onClick={act(() => setDialog("sync"))}><RefreshCw size={16} /> Kopiuj ustawienia do…</button>
             <button onClick={act(() => run(() => call("duplicate_instance", { id: inst.id }), "Profil powielony").then(p.reload))}><Copy size={16} /> Powiel</button>
-            {inst.loader !== "vanilla" && <button onClick={act(() => setDialog("bisect"))}><SearchX size={16} /> Znajdź zepsuty mod</button>}
+            {inst.loader !== "vanilla" && <button onClick={act(bisect)}><SearchX size={16} /> Znajdź zepsuty mod</button>}
             <button className="red" onClick={act(() => setDialog("delete"))}><Trash2 size={16} /> Usuń profil</button>
           </div>}
         </div>
       </div>
       {preparing && <div className="bar" role="progressbar" aria-valuenow={pct}><i style={{ width: `${pct}%` }} /><span>{p.progress?.stage ?? "Przygotowanie"}</span></div>}
-      {p.crash && <Report d={p.crash} title="Gra została przerwana" onClose={p.clearCrash} onLogs={() => setTab("logs")} onBisect={inst.loader !== "vanilla" ? () => setDialog("bisect") : undefined} />}
+      {p.crash && <Report d={p.crash} title="Gra została przerwana" onClose={p.clearCrash} onLogs={() => setTab("logs")} onBisect={inst.loader !== "vanilla" ? bisect : undefined} />}
       <Tabs value={tab} onChange={setTab} items={[["content", "Zawartość"], ["worlds", "Światy"], ["logs", "Logi"], ["settings", "Ustawienia"]]} />
       {tab === "content" && <Content key={`${inst.id}${changed}`} inst={inst} browse={p.browse} />}
       {tab === "worlds" && <Worlds key={inst.id} inst={inst} reload={p.reload} running={p.running} />}
@@ -202,7 +204,7 @@ function Logs({ id, live, running }: { id: string; live: LogLine[]; running: boo
       </div>
       {name && log.data && <Report d={log.data[1]} />}
       {shown.length ? <pre className="log" ref={box} tabIndex={0} onScroll={(e) => { const t = e.currentTarget; stick.current = t.scrollHeight - t.scrollTop - t.clientHeight < 40; }}>{shown.map((l, i) => <div key={i} className={l.level}>{l.line}</div>)}</pre>
-        : <Empty>{log.loading && name ? "Wczytywanie…" : "Brak wpisów. Uruchom grę, a log pojawi się tutaj na żywo."}</Empty>}
+        : <Empty>{log.loading && name ? "Wczytywanie…" : "Brak wpisów. Po uruchomieniu gry zobaczysz tu jej log."}</Empty>}
     </>
   );
 }

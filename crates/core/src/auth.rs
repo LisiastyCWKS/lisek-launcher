@@ -12,12 +12,9 @@ use sha2::Digest;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 const AUTHORITY: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0";
-/// Demo bez konta działa tylko w wersjach deweloperskich. Mojang wymaga logowania przed grą,
-/// więc wydanie z wbudowanym identyfikatorem aplikacji go nie uruchomi.
-pub const DEMO: bool = match option_env!("LISEK_MS_CLIENT_ID") {
-    Some(id) => id.is_empty(),
-    None => true,
-};
+/// Demo bez konta służy tylko do testów. Mojang wymaga logowania przed grą, więc wydania go nie
+/// uruchamiają. Test wydania może je włączyć przez `LISEK_DEMO=1` podczas budowania.
+pub const DEMO: bool = cfg!(debug_assertions) || option_env!("LISEK_DEMO").is_some();
 const SCOPE: &str = "XboxLive.signin offline_access";
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -116,7 +113,7 @@ impl Core {
     fn client_id(&self) -> Result<String> {
         let id = self.settings().ms_client_id;
         if id.trim().is_empty() {
-            bail!("Brak identyfikatora aplikacji Microsoft. Uzupełnij go w Ustawieniach (instrukcja: docs/KONFIGURACJA.md).");
+            bail!("Logowanie w Lisku jest jeszcze w przygotowaniu. Zainstaluj oficjalny launcher Minecraft i uruchom go raz, a Lisek będzie przekazywać mu profile.");
         }
         Ok(id.trim().into())
     }

@@ -9,7 +9,7 @@ Każdy launcher potrzebuje własnego, publicznego identyfikatora aplikacji.
 3. W „Authentication” dodaj platformę „Mobile and desktop applications” z adresem `http://localhost`. Sekret nie jest potrzebny.
 4. Z „Overview” skopiuj „Application (client) ID” i „Directory (tenant) ID”. To identyfikatory, nie hasła.
 5. Wyślij [formularz AppID Review](https://aka.ms/mce-reviewappid). Gotowe odpowiedzi: [WNIOSEK-MOJANG.md](WNIOSEK-MOJANG.md). Do czasu zgody Mojang zwraca błąd 403.
-6. Wklej identyfikator w Ustawieniach albo wbuduj go: `LISEK_MS_CLIENT_ID=... npm run tauri build`. Wersja z wbudowanym identyfikatorem nie uruchamia demo bez konta, bo tego wymaga Mojang.
+6. Wklej identyfikator w Ustawieniach albo wbuduj go: `LISEK_MS_CLIENT_ID=... npm run tauri build`. Wydania nigdy nie uruchamiają gry bez konta, bo tego wymaga Mojang. Demo działa tylko w wersji deweloperskiej.
 
 Tokeny są szyfrowane AES-256-GCM w `accounts.bin`, a klucz leży w systemowym magazynie haseł. Trafiają tylko do Microsoft i Mojang.
 

@@ -1,0 +1,124 @@
+# Buduje instalatory na macOS i Linux bez kluczy wydań i uruchamia je na próbę. Niczego nie publikuje:
+# pliki i zrzuty ekranu są w artefaktach.
+name: macOS i Linux
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  budowa:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, name: macos, args: --target universal-apple-darwin --bundles dmg }
+          - { os: ubuntu-22.04, name: linux, args: "--bundles appimage,deb,rpm" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Biblioteki systemowe
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils libdbus-1-dev
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 25 }
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: swatinem/rust-cache@v2
+      - run: npm ci
+      - name: Mod HUD
+        working-directory: mod
+        run: ./gradlew build -x runClientGameTest --console=plain
+      - run: cargo test -p lisek-core -p lisek-server
+      - name: Profil i oficjalny launcher
+        shell: bash
+        run: |
+          export LISEK_MC_DIR="$RUNNER_TEMP/mc"
+          mkdir -p "$LISEK_MC_DIR"; echo '{"profiles":{},"version":3}' > "$LISEK_MC_DIR/launcher_profiles.json"
+          cli() { cargo run -q -p lisek-core --example cli -- "$RUNNER_TEMP/dane" "$@"; }
+          cli create proba 26.4.1 fabric
+          cli prepare proba
+          cli preset proba optimize
+          cli official proba
+          grep -q fabric-loader "$LISEK_MC_DIR/launcher_profiles.json"
+          "$(find "$RUNNER_TEMP/dane/java" -type f -name java | head -1)" -version
+      - run: npx tauri build ${{ matrix.args }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          if-no-files-found: error
+          path: |
+            target/**/bundle/dmg/*.dmg
+            target/release/bundle/appimage/*.AppImage
+            target/release/bundle/deb/*.deb
+            target/release/bundle/rpm/*.rpm
+
+  proba-macos:
+    needs: budowa
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: macos, path: pliki }
+      - name: Uruchom z obrazu dysku
+        run: |
+          uname -m; sw_vers
+          hdiutil attach "$(find pliki -name '*.dmg')" -mountpoint /tmp/lisek -nobrowse
+          ls -la /tmp/lisek; cp -R "/tmp/lisek/Lisek Launcher.app" /Applications/
+          A="/Applications/Lisek Launcher.app"; codesign --verify --deep --strict --verbose=2 "$A"; lipo -archs "$A/Contents/MacOS/"*
+          plutil -p "$A/Contents/Info.plist" | grep -iE "lisek|MinimumSystem"
+          export LISEK_HOME="$RUNNER_TEMP/dane"
+          "$A/Contents/MacOS/lisek-launcher" > app.log 2>&1 & P=$!
+          sleep 20; screencapture -x ekran.png || true; cat app.log
+          kill -0 $P; test -f "$LISEK_HOME/hud/lisek-hud-26.4.1.jar"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "zrzut-${{ matrix.os }}", path: ekran.png }
+
+  proba-linux:
+    needs: budowa
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: deb, image: "ubuntu:24.04" }
+          - { name: appimage, image: "ubuntu:24.04" }
+          - { name: rpm, image: "fedora:latest" }
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: linux, path: pliki }
+      - name: Zainstaluj i uruchom
+        shell: bash
+        run: |
+          P="$(find "$PWD/pliki" -iname '*.${{ matrix.name }}')"; echo "$P"
+          case ${{ matrix.name }} in
+            rpm) dnf install -y "$P" xorg-x11-server-Xvfb ImageMagick procps-ng xwd mesa-dri-drivers dbus-x11; APP=lisek-launcher ;;
+            deb) apt-get update; apt-get install -y "$P" xvfb imagemagick x11-apps procps dbus-x11; APP=lisek-launcher ;;
+            # Biblioteki, które ma każdy zwykły pulpit, a nie ma ich pusty kontener.
+            appimage) apt-get update; apt-get install -y xvfb imagemagick x11-apps procps dbus-x11 file libgl1 libegl1 libgles2 libgbm1 libgl1-mesa-dri fontconfig libfribidi0 libharfbuzz0b libasound2t64 libgpg-error0; chmod +x "$P"; APP="$P --appimage-extract-and-run" ;;
+          esac
+          export LISEK_HOME="$PWD/dane" WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 DISPLAY=:9
+          Xvfb :9 -screen 0 1280x860x24 & sleep 2
+          dbus-run-session -- $APP > app.log 2>&1 & sleep 25
+          xwd -root -silent | magick xwd:- ekran.png 2>/dev/null || xwd -root -silent | convert xwd:- ekran.png
+          cat app.log; pgrep -f lisek-launcher; test -f "$LISEK_HOME/hud/lisek-hud-26.4.1.jar"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "zrzut-${{ matrix.name }}", path: ekran.png }

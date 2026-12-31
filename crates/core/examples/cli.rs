@@ -37,6 +37,19 @@ async fn main() -> Result<()> {
         "import-pack" => println!("{}", core.install_pack_file(std::path::Path::new(arg(2))).await?.instance.id),
         "detect" => for f in import::detect() { println!("{} | {} | {} {:?}", f.launcher, f.name, f.mc, f.loader) },
         "loaders" => for l in ["fabric", "quilt", "forge", "neoforge"] { println!("{l}: {:?}", core.best_loader(Loader::parse(l).unwrap(), arg(2)).await) },
+        "bisect" => {
+            core.bisect_start(arg(2), true).await?;
+            core.bisect_run(arg(2)).await?;
+            let mut last = String::new();
+            while let Some(e) = rx.recv().await {
+                let Event::Bisect { state, .. } = e else { continue };
+                let l = serde_json::to_string(&state)?;
+                if l != last { println!("{} próba {} mody {:?}", state.phase, state.step, state.testing) }
+                last = l;
+                if state.phase != "running" { println!("{last}"); break }
+            }
+            if let Some(c) = core.bisect_view(arg(2)).await?.and_then(|v| v.culprits.into_iter().next()) { core.bisect_end(arg(2), Some(&c.path)).await? }
+        }
         // Uruchamia grę, zatrzymuje po N sekundach i wypisuje log.
         "launch" => {
             core.launch(arg(2), None, None).await?;

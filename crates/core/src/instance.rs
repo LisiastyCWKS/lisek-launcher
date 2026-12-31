@@ -51,6 +51,7 @@ impl Core {
     pub fn instances(&self) -> Result<Vec<Instance>> {
         let mut v: Vec<Instance> = std::fs::read_dir(self.dir("instances"))?
             .flatten()
+            .filter(|e| !bisect::is_test(&e.file_name().to_string_lossy()))
             .filter_map(|e| util::read_json(&e.path().join("instance.json")).ok())
             .collect();
         v.sort_by_key(|i| std::cmp::Reverse(i.last_played.unwrap_or(i.created)));
@@ -97,6 +98,7 @@ impl Core {
             bail!("Najpierw zamknij grę");
         }
         self.instance(id)?;
+        self.bisect_end(id, None).await?;
         std::fs::remove_dir_all(self.instance_dir(id)?)?;
         Ok(())
     }

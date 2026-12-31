@@ -1,6 +1,7 @@
 //! Rdzeń Lisek Launchera. Nie zależy od Tauri, więc da się go testować i używać z CLI.
 pub mod auth;
 pub mod backup;
+pub mod bisect;
 pub mod content;
 pub mod import;
 pub mod instance;
@@ -8,6 +9,7 @@ pub mod java;
 pub mod launch;
 pub mod loader;
 pub mod logs;
+pub mod modmeta;
 pub mod net;
 pub mod pack;
 pub mod settings;
@@ -31,6 +33,7 @@ pub enum Event {
     Started { instance: String },
     Exited { instance: String, code: Option<i32>, crash: Option<logs::Diagnosis> },
     Social { payload: serde_json::Value },
+    Bisect { instance: String, state: bisect::View },
 }
 
 pub type EventSink = Arc<dyn Fn(Event) + Send + Sync>;
@@ -43,6 +46,8 @@ pub struct Core {
     pub sink: EventSink,
     pub running: Arc<Mutex<HashMap<String, tokio::sync::mpsc::Sender<()>>>>,
     pub social: Arc<Mutex<Option<social::Session>>>,
+    /// Trwające próby szukania zepsutego moda i kanał na odpowiedź gracza.
+    pub trials: Arc<Mutex<HashMap<String, tokio::sync::mpsc::Sender<Option<bool>>>>>,
     /// Blokada instalacji: dwie instalacje nie piszą naraz do wspólnych bibliotek.
     pub install_lock: Arc<Mutex<()>>,
 }
@@ -58,6 +63,7 @@ impl Core {
             sink,
             running: Default::default(),
             social: Default::default(),
+            trials: Default::default(),
             install_lock: Default::default(),
         })
     }

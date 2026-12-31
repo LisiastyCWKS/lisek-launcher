@@ -12,7 +12,7 @@ export interface Instance {
 }
 export interface Settings {
   theme: "system" | "light" | "dark"; memory_mb: number; jvm_args: string; ms_client_id: string; curseforge_key: string;
-  social_url: string; share_position: boolean; hide_on_launch: boolean; install_hud: boolean;
+  social_url: string; share_position: boolean; share_server: boolean; hide_on_launch: boolean; install_hud: boolean;
 }
 export interface Account { uuid: string; name: string; active: boolean }
 export interface Manifest { latest: Record<string, string>; versions: { id: string; type: string; releaseTime: string }[] }
@@ -27,12 +27,19 @@ export interface Backup { file: string; world: string; size: number; created: nu
 export interface Diagnosis { problems: { title: string; detail: string; fix: string }[]; mods: string[]; file: string | null; excerpt: string }
 export interface Found { launcher: string; name: string; mc: string; loader: Loader; loader_version: string | null; game_dir: string }
 export interface Installed { instance: Instance; manual: string[] }
-export interface Friend { uuid: string; name: string; state: "friend" | "sent" | "received"; online: boolean; detail: string; hat: string }
+export interface Friend { uuid: string; name: string; state: "friend" | "sent" | "received"; online: boolean; detail: string; hat: string; join?: { address: string; mc: string } | null }
+export interface BisectView {
+  auto: boolean; phase: "idle" | "running" | "ask" | "done"; step: number; left: number; total: number; testing: string[];
+  result: "found" | "not_mods" | "not_reproduced" | "unstable" | null; culprits: { path: string; name: string; also: string[] }[];
+  problem: { title: string; detail: string; fix: string } | null; error: string | null;
+}
+export interface AppUpdate { version: string; notes: string }
 export type CoreEvent =
   | { type: "progress"; task: string; stage: string; done: number; total: number }
   | { type: "log"; instance: string; level: string; line: string }
   | { type: "started"; instance: string }
   | { type: "exited"; instance: string; code: number | null; crash: Diagnosis | null }
+  | { type: "bisect"; instance: string; state: BisectView }
   | { type: "social"; payload: { t: string; [k: string]: unknown } };
 
 export const native = isTauri();

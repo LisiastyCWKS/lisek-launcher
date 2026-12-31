@@ -71,6 +71,11 @@ cmd!(backups(id: String) -> Vec<backup::Backup> = |c| c.backups(&id));
 cmd!(backup_world(id: String, world: String) -> String = |c| c.backup_world(&id, &world).await);
 cmd!(restore_backup(id: String, file: String) -> () = |c| c.restore_backup(&id, &file).await);
 cmd!(delete_backup(id: String, file: String) -> () = |c| c.delete_backup(&id, &file));
+cmd!(bisect_view(id: String) -> Option<bisect::View> = |c| c.bisect_view(&id).await);
+cmd!(bisect_start(id: String, auto: bool) -> () = |c| c.bisect_start(&id, auto).await);
+cmd!(bisect_run(id: String) -> () = |c| c.bisect_run(&id).await);
+cmd!(bisect_answer(id: String, bad: bool) -> () = |c| c.bisect_answer(&id, bad).await);
+cmd!(bisect_end(id: String, disable: Option<String>) -> () = |c| c.bisect_end(&id, disable.as_deref()).await);
 cmd!(log_files(id: String) -> Vec<logs::LogFile> = |c| c.log_files(&id));
 cmd!(read_log(id: String, name: String) -> (String, logs::Diagnosis) = |c| c.read_log(&id, &name).map(|t| { let d = logs::analyze(&t); (t, d) }));
 cmd!(social_connect() -> () = |c| c.social_connect().await);
@@ -93,6 +98,59 @@ fn open_folder(app: tauri::AppHandle, core: C<'_>, id: String) -> Res<()> {
     let d = core.game_dir(&id).map_err(e)?;
     app.opener().open_path(d.to_string_lossy(), None::<&str>).map_err(e)
 }
+/// Klucz publiczny i adres wydań wbudowuje workflow. Bez nich launcher działa, tylko się nie aktualizuje.
+const UPDATE_KEY: Option<&str> = option_env!("LISEK_UPDATE_KEY");
+const UPDATE_URL: Option<&str> = option_env!("LISEK_UPDATE_URL");
+
+#[derive(serde::Serialize)]
+struct AppUpdate {
+    version: String,
+    notes: String,
+}
+async fn find_update(app: &tauri::AppHandle) -> std::result::Result<Option<tauri_plugin_updater::Update>, Error> {
+    use tauri_plugin_updater::UpdaterExt;
+    let (Some(key), Some(url)) = (UPDATE_KEY.filter(|k| !k.is_empty()), UPDATE_URL.filter(|u| !u.is_empty())) else { return Ok(None) };
+    Ok(app.updater_builder().pubkey(key).endpoints(vec![url::Url::parse(url)?])?.build()?.check().await?)
+}
+#[tauri::command]
+async fn check_update(app: tauri::AppHandle) -> Res<Option<AppUpdate>> {
+    let u = find_update(&app).await.map_err(e)?;
+    Ok(u.map(|u| AppUpdate { version: u.version.clone(), notes: u.body.clone().unwrap_or_default() }))
+}
+/// Pobiera wydanie, sprawdza jego podpis i uruchamia launcher ponownie.
+#[tauri::command]
+async fn install_update(app: tauri::AppHandle, core: C<'_>) -> Res<()> {
+    if !core.running.lock().await.is_empty() {
+        return Err("Najpierw zamknij grę".into());
+    }
+    let Some(u) = find_update(&app).await.map_err(e)? else { return Err("Masz najnowszą wersję".into()) };
+    let (mut done, mut shown) = (0u64, 0u64);
+    let sink = core.sink.clone();
+    let send = move |done, total| sink(Event::Progress { task: "update".into(), stage: "Aktualizacja".into(), done, total });
+    send(0, 1);
+    let data = u
+        .download(
+            |n, total| {
+                done += n as u64;
+                if done - shown > 200_000 {
+                    shown = done;
+                    send(done, total.unwrap_or(done).max(1));
+                }
+            },
+            || {},
+        )
+        .await
+        .map_err(|x| match x {
+            tauri_plugin_updater::Error::Minisign(_) => "Podpis aktualizacji się nie zgadza, więc jej nie zainstalowano. Pobierz launcher ze strony wydań.".into(),
+            x => e(x),
+        })?;
+    if !core.running.lock().await.is_empty() {
+        return Err("Najpierw zamknij grę".into());
+    }
+    u.install(data).map_err(e)?;
+    app.restart()
+}
+
 /// Strony projektów pochodzą z cudzych API, więc dopuszczamy tylko znane adresy.
 #[tauri::command]
 fn open_page(app: tauri::AppHandle, url: String) -> Res<()> {
@@ -114,6 +172,7 @@ fn main() {
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let h = app.handle().clone();
             let sink: EventSink = Arc::new(move |ev| {
@@ -148,7 +207,8 @@ fn main() {
             presets, toggle_content, remove_content, add_local, updates, apply_update, install_modpack, install_pack_file, export_pack, share_code,
             import_code, publish_pack, detect_imports, scan_import, import_instance, sync_instances, worlds, backups, backup_world, restore_backup,
             delete_backup, log_files, read_log, social_connect, social_disconnect, social_online, social_send, social_call, upload_cape, upload_skin,
-            open_folder, open_page
+            open_folder, open_page, check_update, install_update,
+            bisect_view, bisect_start, bisect_run, bisect_answer, bisect_end
         ])
         .run(tauri::generate_context!())
         .expect("Nie udało się uruchomić launchera");

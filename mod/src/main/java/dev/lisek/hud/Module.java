@@ -7,21 +7,30 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /** Moduł HUD. `lines` daje treść paneli tekstowych; przełączniki bez panelu mają `null`. */
 public final class Module {
+	/** Własny wygląd modułu. `layout` ustala rozmiar i mówi, czy jest co pokazać. */
+	interface Panel {
+		boolean layout(Module m);
+
+		void paint(GuiGraphicsExtractor g);
+	}
+
 	public final String id, name, about;
 	public final Config.Entry cfg;
 	private final Supplier<List<String>> lines;
+	private final Panel panel;
 	public int w = 40, h = 13;
 
-	Module(String id, String name, String about, boolean on, float x, float y, Supplier<List<String>> lines) {
+	Module(String id, String name, String about, boolean on, float x, float y, Supplier<List<String>> lines, Panel panel) {
 		this.id = id;
 		this.name = name;
 		this.about = about;
 		this.lines = lines;
+		this.panel = panel;
 		this.cfg = Config.get().entry(id, on, x, y);
 	}
 
 	public boolean movable() {
-		return this.lines != null;
+		return this.lines != null || this.panel != null;
 	}
 
 	public int left(int screen) {
@@ -38,7 +47,15 @@ public final class Module {
 	}
 
 	public void draw(GuiGraphicsExtractor g, boolean editing) {
-		List<String> text = this.lines.get();
+		if (this.panel != null && this.panel.layout(this)) {
+			g.pose().pushMatrix();
+			g.pose().translate(this.left(g.guiWidth()), this.top(g.guiHeight()));
+			g.pose().scale(this.cfg.scale, this.cfg.scale);
+			this.panel.paint(g);
+			g.pose().popMatrix();
+			return;
+		}
+		List<String> text = this.panel != null ? List.of() : this.lines.get();
 		if (text.isEmpty()) {
 			if (!editing) return;
 			text = List.of(this.name);

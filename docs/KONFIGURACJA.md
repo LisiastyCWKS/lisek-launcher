@@ -23,3 +23,25 @@ LISEK_ADDR=0.0.0.0:8787 LISEK_DB=/dane/lisek.db cargo run --release -p lisek-ser
 ```
 
 Postaw przed nim proxy z HTTPS (np. Caddy): launcher przyjmuje `http` tylko dla localhost. Adres wpisz w Ustawieniach lub wbuduj przez `LISEK_SOCIAL_URL`. `LISEK_DEV_AUTH=1` wyłącza weryfikację kont i działa tylko na 127.0.0.1.
+
+## Wydania i samoaktualizacja
+
+Workflow [release.yml](../.github/workflows/release.yml) buduje instalatory na Windows, macOS i Linux po wysłaniu tagu `v<wersja>`. Launcher sprawdza aktualizacje przy starcie i instaluje tylko pliki podpisane Twoim kluczem. Bez tej konfiguracji po prostu się nie aktualizuje.
+
+Pliki wydań muszą być publiczne, więc przy prywatnym kodzie trafiają do osobnego repozytorium.
+
+1. Utwórz publiczne repozytorium na same wydania, z plikiem README na gałęzi `main`.
+2. Wygeneruj klucz: `npx tauri signer generate -w lisek.key`. Trzymaj `lisek.key` i hasło poza repozytorium, z kopią zapasową. Po ich utracie zainstalowane launchery nie przyjmą już żadnej aktualizacji.
+3. Utwórz token GitHub (fine-grained) z prawem „Contents: read and write” tylko do repozytorium wydań.
+4. W ustawieniach repozytorium z kodem, w „Secrets and variables → Actions”, dodaj:
+
+| Rodzaj | Nazwa | Wartość |
+|---|---|---|
+| Secret | `TAURI_SIGNING_PRIVATE_KEY` | zawartość `lisek.key` |
+| Secret | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | hasło klucza |
+| Secret | `RELEASES_TOKEN` | token z punktu 3 |
+| Variable | `LISEK_UPDATE_KEY` | zawartość `lisek.key.pub` |
+| Variable | `RELEASES_REPO` | nazwa repozytorium wydań |
+| Variable | `LISEK_MS_CLIENT_ID`, `LISEK_SOCIAL_URL` | opcjonalnie, wbudowane w wydanie |
+
+Wydanie powstaje jako szkic. Sprawdź je, dopisz listę zmian i opublikuj: dopiero wtedy dostaną je gracze. W prywatnym repozytorium minuty GitHub Actions są limitowane, a macOS zużywa je najszybciej.

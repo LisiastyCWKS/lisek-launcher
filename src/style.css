@@ -58,6 +58,7 @@ input[type="range"] { flex: 1; }
 .profiles span { min-width: 0; display: grid; }
 .profiles b, .profiles small { overflow: hidden; text-overflow: ellipsis; }
 .links { padding-top: 8px; border-top: 1px solid var(--line); }
+.side button.update:not(.icon, .primary) { background: var(--panel); border-color: var(--line); margin-top: 6px; }
 .who { display: grid; padding: 10px 8px 0; border-top: 1px solid var(--line); margin-top: 6px; }
 .who button { margin: 0 -8px; padding: 0 6px; }
 
@@ -146,7 +147,12 @@ legend { font-weight: 600; padding: 0 0 4px; }
 .person i { width: 10px; height: 10px; border: 2px solid var(--soft); }
 .person i.on { background: var(--leaf); border-color: var(--leaf); }
 .chat { display: flex; flex-direction: column; min-height: 0; gap: 12px; }
-.chat header { display: flex; justify-content: space-between; align-items: center; }
+.chat header { display: flex; gap: 8px; align-items: center; }
+.chat header h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ask { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+footer .quiet { margin-right: auto; }
+.address { overflow-wrap: anywhere; }
+.notes { white-space: pre-line; max-height: 40vh; overflow-y: auto; }
 .msgs { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .msgs p { max-width: 70%; padding: 7px 12px; border-radius: 6px; background: var(--panel); overflow-wrap: anywhere; }
 .msgs .mine { align-self: flex-end; background: var(--pick); }

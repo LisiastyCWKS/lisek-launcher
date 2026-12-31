@@ -44,6 +44,11 @@ public final class LisekHud implements ClientModInitializer {
 		add("cps", "CPS", "Kliknięcia na sekundę", true, 0.005f, 0.27f, () -> List.of(Cps.count(true) + " | " + Cps.count(false) + " CPS"));
 		add("compass", "Kompas", "Kierunek patrzenia", true, 0.5f, 0.01f, () -> compass(mc));
 		add("cooldowns", "Cooldowny", "Przedmioty w trakcie odnowienia", true, 0.995f, 0.5f, () -> cooldowns(mc));
+		panel("keys", "Klawisze", "Ruch, skok i przyciski myszy", 0.005f, 0.62f, new Panels.Keys());
+		panel("effects", "Efekty", "Mikstury z poziomem i czasem", 0.995f, 0.2f, new Panels.Effects());
+		panel("armor", "Stan zbroi", "Pozostała wytrzymałość zbroi i przedmiotu", 0.995f, 0.85f, new Panels.Armor());
+		add("combo", "Combo", "Trafienia z rzędu bez otrzymania ciosu", false, 0.5f, 0.62f, Hits::comboLines);
+		add("reach", "Zasięg ciosu", "Odległość ostatniego trafienia w kratkach", false, 0.5f, 0.68f, Hits::reachLines);
 		zoom = add("zoom", "Zoom", "Przytrzymaj C, kółko zmienia zbliżenie", true, 0, 0, null);
 		crosshair = add("crosshair", "Własny celownik", "Krzyżyk o regulowanym rozmiarze", false, 0, 0, null);
 		hitboxes = add("hitboxes", "Hitboxy", "Obrys trafienia stworzeń i graczy", false, 0, 0, null);
@@ -71,9 +76,13 @@ public final class LisekHud implements ClientModInitializer {
 	}
 
 	private static Module add(String id, String name, String about, boolean on, float x, float y, java.util.function.Supplier<List<String>> lines) {
-		Module m = new Module(id, name, about, on, x, y, lines);
+		Module m = new Module(id, name, about, on, x, y, lines, null);
 		MODULES.add(m);
 		return m;
+	}
+
+	private static void panel(String id, String name, String about, float x, float y, Module.Panel p) {
+		MODULES.add(new Module(id, name, about, false, x, y, null, p));
 	}
 
 	private static void tick(Minecraft mc) {

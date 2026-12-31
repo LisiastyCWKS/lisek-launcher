@@ -37,6 +37,8 @@ public final class Social {
 
 	private static final String URL = env("LISEK_SOCIAL_URL"), TOKEN = env("LISEK_SOCIAL_TOKEN");
 	private static final boolean SHARE = "1".equals(env("LISEK_SHARE_POSITION"));
+	/** Zgoda gracza na pokazanie znajomym adresu serwera, żeby mogli dołączyć. */
+	private static final boolean SHARE_SERVER = "1".equals(env("LISEK_SHARE_SERVER"));
 	/** Zastępczy adres używany tylko przez test kliencki, który działa w świecie jednoosobowym. */
 	private static final String TEST_SERVER = System.getProperty("lisek.hud.testServer", "");
 	private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
@@ -186,8 +188,15 @@ public final class Social {
 			lastServer = addr;
 			JsonObject st = new JsonObject();
 			st.addProperty("t", "status");
-			// Adresu serwera nie ujawniamy, wystarczy ogólny opis.
 			st.addProperty("detail", !addr.isEmpty() ? "Gra na serwerze" : mc.level != null ? "Gra jednoosobowa" : "W menu gry");
+			// Adres trafia do znajomych tylko za zgodą gracza. Gra lokalna i LAN i tak nie są dostępne z zewnątrz.
+			boolean local = addr.isEmpty() || addr.startsWith("localhost") || addr.startsWith("127.") || server != null && server.isLan();
+			if (SHARE_SERVER && !local) {
+				JsonObject join = new JsonObject();
+				join.addProperty("address", addr);
+				join.addProperty("mc", net.minecraft.SharedConstants.getCurrentVersion().name());
+				st.add("join", join);
+			}
 			send(st);
 			if (addr.isEmpty() && SHARE) {
 				JsonObject off = new JsonObject();

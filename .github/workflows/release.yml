@@ -1,0 +1,80 @@
+# Wydanie: ustaw wersję w Cargo.toml, package.json i src-tauri/tauri.conf.json, potem wyślij tag v<wersja>.
+# Potrzebne ustawienia opisuje docs/KONFIGURACJA.md. Gotowe wydanie jest szkicem, dopóki go nie opublikujesz.
+name: Wydanie
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wydanie:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: --bundles nsis
+          - os: macos-latest
+            args: --target universal-apple-darwin
+          - os: ubuntu-22.04
+            args: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Sprawdź ustawienia
+        shell: bash
+        env:
+          REPO: ${{ vars.RELEASES_REPO }}
+          PUB: ${{ vars.LISEK_UPDATE_KEY }}
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          for v in REPO PUB KEY TOKEN; do
+            [ -n "${!v}" ] || { echo "::error::Brak ustawienia $v, zobacz docs/KONFIGURACJA.md"; exit 1; }
+          done
+      - name: Biblioteki systemowe
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils libdbus-1-dev
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: swatinem/rust-cache@v2
+      - run: npm ci
+      - name: Mod HUD
+        shell: bash
+        working-directory: mod
+        run: ./gradlew build -x runClientGameTest --console=plain
+      - run: cargo test -p lisek-core -p lisek-server
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          LISEK_UPDATE_KEY: ${{ vars.LISEK_UPDATE_KEY }}
+          LISEK_UPDATE_URL: https://github.com/${{ github.repository_owner }}/${{ vars.RELEASES_REPO }}/releases/latest/download/latest.json
+          LISEK_MS_CLIENT_ID: ${{ vars.LISEK_MS_CLIENT_ID }}
+          LISEK_SOCIAL_URL: ${{ vars.LISEK_SOCIAL_URL }}
+        with:
+          owner: ${{ github.repository_owner }}
+          repo: ${{ vars.RELEASES_REPO }}
+          releaseCommitish: main
+          tagName: v__VERSION__
+          releaseName: Lisek Launcher __VERSION__
+          releaseBody: Lista zmian
+          releaseDraft: true
+          updaterJsonPreferNsis: true
+          args: --config src-tauri/release.conf.json ${{ matrix.args }}

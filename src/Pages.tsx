@@ -1,7 +1,7 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { Download, ExternalLink, Send, UserPlus } from "lucide-react";
+import { Download, ExternalLink, LogIn, Send, UserPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { type Account, call, count, type CoreEvent, type Found, type Friend, type Hit, type Installed, type Instance, type Kind, kindName, type Loader, loaderName, type Manifest, type Provider, type Settings, type World } from "./api";
+import { type Account, type AppUpdate, call, count, type CoreEvent, type Found, type Friend, type Hit, type Installed, type Instance, type Kind, kindName, type Loader, loaderName, type Manifest, type Provider, type Settings, type World } from "./api";
 import { Memory } from "./Profile";
 import { Empty, Field, Icon, Modal, Switch, Tabs, useLoad, useTask, useToast } from "./ui";
 
@@ -106,7 +106,23 @@ export function NewProfile({ onClose, done, code: c0 }: { onClose: () => void; d
 }
 
 interface Msg { from: string; text: string; ts: number }
-export function Social({ settings, account, events, goSettings }: { settings: Settings; account?: Account; events: CoreEvent | null; goSettings: () => void }) {
+/** Adres podał znajomy, więc pokazujemy go przed połączeniem. */
+function Join({ friend, all, onClose, onJoin }: { friend: Friend; all: Instance[]; onClose: () => void; onJoin: (id: string, address: string) => void }) {
+  const { address, mc } = friend.join!;
+  const list = [...all].sort((a, b) => Number(b.mc === mc) - Number(a.mc === mc));
+  const [id, setId] = useState(list[0]?.id ?? "");
+  const sel = list.find((i) => i.id === id);
+  return (
+    <Modal title={`Dołącz do gracza ${friend.name}`} onClose={onClose}>
+      <p>Serwer: <b className="address">{address}</b>{mc && `, Minecraft ${mc}`}</p>
+      {list.length ? <Field label="Profil"><select value={id} onChange={(e) => setId(e.target.value)}>{list.map((i) => <option key={i.id} value={i.id}>{i.name} ({i.mc} {loaderName[i.loader]})</option>)}</select></Field> : <p className="warn">Najpierw utwórz profil{mc && ` z wersją ${mc}`}.</p>}
+      {sel && mc && sel.mc !== mc && <p className="warn">Znajomy gra w {mc}, a ten profil ma {sel.mc}. Serwer może go nie wpuścić.</p>}
+      <footer><button onClick={onClose}>Anuluj</button><button className="primary" disabled={!sel} onClick={() => onJoin(id, address)}>Uruchom i dołącz</button></footer>
+    </Modal>
+  );
+}
+
+export function Social({ settings, account, events, goSettings, all, onJoin }: { all: Instance[]; onJoin: (id: string, address: string) => void; settings: Settings; account?: Account; events: CoreEvent | null; goSettings: () => void }) {
   const [on, setOn] = useState(false);
   const [me, setMe] = useState("");
   const [friends, setFriends] = useState<Friend[]>([]);
@@ -114,6 +130,7 @@ export function Social({ settings, account, events, goSettings }: { settings: Se
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");
   const [name, setName] = useState("");
+  const [joining, setJoining] = useState<Friend>();
   const [busy, run] = useTask();
   const end = useRef<HTMLDivElement>(null);
   const load = () => call<{ me: { uuid: string }; friends: Friend[] }>("social_call", { method: "GET", path: "/friends", body: null }).then((r) => { setMe(r.me.uuid); setFriends(r.friends); }, () => {});
@@ -127,7 +144,7 @@ export function Social({ settings, account, events, goSettings }: { settings: Se
     if (p.t === "chat" && (p.from === peer || p.to === peer)) setMsgs((m) => [...m, p as unknown as Msg]);
   }, [events]);
   useEffect(() => { setMsgs([]); if (peer) void run(async () => setMsgs(await call("social_call", { method: "GET", path: `/chat/${peer}`, body: null }))); }, [peer]);
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [msgs]);
+  useEffect(() => { void end.current?.scrollIntoView({ block: "end" }); }, [msgs]);
   const post = (path: string, body: unknown, ok?: string) => run(() => call("social_call", { method: "POST", path, body }), ok).then(() => void load());
   if (!on) return (
     <section className="page"><h1>Znajomi</h1><Empty>{!settings.social_url ? <>Podaj adres serwera społeczności, aby korzystać ze znajomych, czatu i szafki. <button className="link" onClick={goSettings}>Otwórz ustawienia</button></> : !account ? "Zaloguj się kontem Microsoft, aby zobaczyć znajomych." : <button className="primary" disabled={busy} onClick={() => run(() => call("social_connect")).then((ok) => { if (ok) { setOn(true); void load(); } })}>{busy ? "Łączenie…" : "Połącz"}</button>}</Empty></section>
@@ -146,10 +163,11 @@ export function Social({ settings, account, events, goSettings }: { settings: Se
         </li>)}</ul>
       </aside>
       <div className="chat">{sel ? <>
-        <header><h2>{sel.name}</h2><button onClick={() => post("/friends/remove", { uuid: sel.uuid }, "Usunięto ze znajomych").then(() => setPeer(""))}>Usuń ze znajomych</button></header>
+        <header><h2>{sel.name}</h2>{sel.join && <button className="primary" onClick={() => setJoining(sel)}><LogIn size={16} /> Dołącz</button>}<button onClick={() => post("/friends/remove", { uuid: sel.uuid }, "Usunięto ze znajomych").then(() => setPeer(""))}>Usuń ze znajomych</button></header>
         <div className="msgs">{!msgs.length && <Empty>Napisz pierwszą wiadomość.</Empty>}{msgs.map((m, i) => <p key={i} className={m.from === me ? "mine" : ""} title={new Date(m.ts * 1000).toLocaleString("pl-PL")}>{m.text}</p>)}<div ref={end} /></div>
         <form className="inline" onSubmit={(e) => { e.preventDefault(); const t = text.trim(); if (t) void run(() => call("social_send", { message: { t: "chat", to: peer, text: t } })).then((ok) => ok && setText("")); }}><input maxLength={500} autoFocus placeholder={`Napisz do ${sel.name}`} aria-label="Wiadomość" value={text} onChange={(e) => setText(e.target.value)} /><button className="primary icon" aria-label="Wyślij"><Send size={16} /></button></form>
       </> : <Empty>Wybierz znajomego, aby otworzyć czat.</Empty>}</div>
+      {joining?.join && <Join friend={joining} all={all} onClose={() => setJoining(undefined)} onJoin={onJoin} />}
     </section>
   );
 }
@@ -175,8 +193,9 @@ export function Wardrobe({ account }: { account?: Account }) {
   );
 }
 
-export function SettingsPage({ settings, accounts, save, reloadAccounts, login }: { settings: Settings; accounts: Account[]; save: (s: Settings) => Promise<unknown>; reloadAccounts: () => void; login: () => void }) {
+export function SettingsPage({ settings, accounts, save, reloadAccounts, login, version, update, setUpdate }: { version: string; update: AppUpdate | null; setUpdate: (u: AppUpdate | null) => void; settings: Settings; accounts: Account[]; save: (s: Settings) => Promise<unknown>; reloadAccounts: () => void; login: () => void }) {
   const [v, setV] = useState(settings);
+  const toast = useToast();
   const [busy, run] = useTask();
   const now = (x: Partial<Settings>) => { const n = { ...v, ...x }; setV(n); void run(() => save(n)); };
   const lazy = (k: "jvm_args" | "ms_client_id" | "curseforge_key" | "social_url", type = "text") => <input type={type} spellCheck={false} autoComplete="off" value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} onBlur={() => v[k] !== settings[k] && now({})} />;
@@ -196,8 +215,12 @@ export function SettingsPage({ settings, accounts, save, reloadAccounts, login }
       <h3>Społeczność</h3>
       <Field label="Adres serwera społeczności" hint="Własny serwer uruchomisz z folderu server.">{lazy("social_url")}</Field>
       <div className="line"><div><b>Udostępniaj pozycję znajomym</b><small>Znajomi na tym samym serwerze zobaczą twój nick i odległość przez ściany, a ty ich. Niektóre serwery tego zabraniają. Działa od następnego startu gry.</small></div><Switch label="Udostępniaj pozycję" on={v.share_position} onChange={(x) => now({ share_position: x })} /></div>
+      <div className="line"><div><b>Pozwól znajomym dołączać</b><small>Znajomi zobaczą adres serwera, na którym grasz, i dołączą jednym kliknięciem. Działa od następnego startu gry.</small></div><Switch label="Pozwól znajomym dołączać" on={v.share_server} onChange={(x) => now({ share_server: x })} /></div>
       <h3>CurseForge</h3>
       <Field label="Klucz API" hint="Bezpłatny klucz z console.curseforge.com. Modrinth działa bez klucza.">{lazy("curseforge_key", "password")}</Field>
+      <h3>Launcher</h3>
+      <div className="line"><div><b>Wersja {version}</b><small>{update ? `Dostępna jest wersja ${update.version}.` : "Launcher sprawdza aktualizacje przy starcie."}</small></div>
+        <button disabled={busy} onClick={() => run(async () => { const u = await call<AppUpdate | null>("check_update"); setUpdate(u); if (!u) toast("Masz najnowszą wersję"); })}>Sprawdź aktualizacje</button></div>
     </section>
   );
 }

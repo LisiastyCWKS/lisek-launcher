@@ -1,7 +1,8 @@
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { Archive, Copy, FolderOpen, MoreHorizontal, Play, Plus, RefreshCw, RotateCcw, Share2, Square, Trash2 } from "lucide-react";
+import { Archive, Copy, FolderOpen, MoreHorizontal, Play, Plus, RefreshCw, RotateCcw, SearchX, Share2, Square, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Backup, call, type Diagnosis, type Instance, type Item, type Kind, kindName, type Loader, loaderName, type Manifest, played, type Settings, size, type Update, when, type World } from "./api";
+import { Bisect } from "./Bisect";
 import { Scene } from "./Scene";
 import { Confirm, Empty, Field, Icon, Modal, Switch, Tabs, useLoad, useTask, useToast } from "./ui";
 
@@ -10,6 +11,8 @@ interface Props {
   inst: Instance; all: Instance[]; settings: Settings; night: boolean; running: boolean; demo: boolean;
   progress?: { stage: string; done: number; total: number }; logs: LogLine[];
   crash?: Diagnosis; clearCrash: () => void; reload: () => Promise<void>; browse: (kind: Kind) => void; removed: () => void;
+  /** Serwer, z którym połączyć grę zaraz po otwarciu profilu. */
+  join: string; joined: () => void;
 }
 type Tab = "content" | "worlds" | "logs" | "settings";
 
@@ -18,7 +21,8 @@ export function Profile(p: Props) {
   const [tab, setTab] = useState<Tab>("content");
   const [busy, run] = useTask();
   const [menu, setMenu] = useState(false);
-  const [dialog, setDialog] = useState<"" | "share" | "sync" | "delete">("");
+  const [dialog, setDialog] = useState<"" | "share" | "sync" | "bisect" | "delete">("");
+  const [changed, setChanged] = useState(0);
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => setTab("content"), [inst.id]);
   useEffect(() => {
@@ -28,6 +32,8 @@ export function Profile(p: Props) {
     addEventListener("keydown", f);
     return () => { removeEventListener("pointerdown", f); removeEventListener("keydown", f); };
   }, [menu]);
+  const play = (server: string | null) => { p.clearCrash(); void run(() => call("launch", { id: inst.id, world: null, server })).then(p.reload); };
+  useEffect(() => { if (p.join) { p.joined(); play(p.join); } }, [p.join]);
   const preparing = busy && !p.running;
   const pct = p.progress && p.progress.total ? Math.round((p.progress.done / p.progress.total) * 100) : 0;
   const act = (f: () => void) => () => { setMenu(false); f(); };
@@ -42,7 +48,7 @@ export function Profile(p: Props) {
         </div>
         {p.running
           ? <button className="play stop" onClick={() => run(() => call("stop", { id: inst.id }))}><Square size={18} /> Zatrzymaj</button>
-          : <button className="play" disabled={busy} onClick={() => { p.clearCrash(); void run(() => call("launch", { id: inst.id, world: null, server: null })).then(p.reload); }}>
+          : <button className="play" disabled={busy} onClick={() => play(null)}>
               <Play size={18} fill="currentColor" /> {preparing ? `${pct}%` : p.demo ? "Graj w demo" : "Graj"}
             </button>}
         <div className="menuwrap" ref={menuRef}>
@@ -52,32 +58,34 @@ export function Profile(p: Props) {
             <button onClick={act(() => setDialog("share"))}><Share2 size={16} /> Udostępnij</button>
             <button onClick={act(() => setDialog("sync"))}><RefreshCw size={16} /> Kopiuj ustawienia do…</button>
             <button onClick={act(() => run(() => call("duplicate_instance", { id: inst.id }), "Profil powielony").then(p.reload))}><Copy size={16} /> Powiel</button>
+            {inst.loader !== "vanilla" && <button onClick={act(() => setDialog("bisect"))}><SearchX size={16} /> Znajdź zepsuty mod</button>}
             <button className="red" onClick={act(() => setDialog("delete"))}><Trash2 size={16} /> Usuń profil</button>
           </div>}
         </div>
       </div>
       {preparing && <div className="bar" role="progressbar" aria-valuenow={pct}><i style={{ width: `${pct}%` }} /><span>{p.progress?.stage ?? "Przygotowanie"}</span></div>}
-      {p.crash && <Report d={p.crash} title="Gra została przerwana" onClose={p.clearCrash} onLogs={() => setTab("logs")} />}
+      {p.crash && <Report d={p.crash} title="Gra została przerwana" onClose={p.clearCrash} onLogs={() => setTab("logs")} onBisect={inst.loader !== "vanilla" ? () => setDialog("bisect") : undefined} />}
       <Tabs value={tab} onChange={setTab} items={[["content", "Zawartość"], ["worlds", "Światy"], ["logs", "Logi"], ["settings", "Ustawienia"]]} />
-      {tab === "content" && <Content key={inst.id} inst={inst} browse={p.browse} />}
+      {tab === "content" && <Content key={`${inst.id}${changed}`} inst={inst} browse={p.browse} />}
       {tab === "worlds" && <Worlds key={inst.id} inst={inst} reload={p.reload} running={p.running} />}
       {tab === "logs" && <Logs key={inst.id} id={inst.id} live={p.logs} running={p.running} />}
       {tab === "settings" && <Options key={inst.id} inst={inst} settings={p.settings} reload={p.reload} />}
       {dialog === "share" && <Share inst={inst} onClose={() => setDialog("")} social={!!p.settings.social_url} />}
       {dialog === "sync" && <Sync inst={inst} all={p.all} onClose={() => setDialog("")} />}
+      {dialog === "bisect" && <Bisect inst={inst} onClose={() => setDialog("")} onDone={() => { setChanged(changed + 1); p.clearCrash(); }} />}
       {dialog === "delete" && <Confirm title="Usunąć profil?" text={`„${inst.name}” zniknie razem ze światami i modami. Kopie zapasowe światów zostaną w folderze launchera.`} action="Usuń profil"
         onYes={() => run(() => call("delete_instance", { id: inst.id }), "Profil usunięty").then((ok) => ok && p.removed())} onClose={() => setDialog("")} />}
     </section>
   );
 }
 
-function Report({ d, title, onClose, onLogs }: { d: Diagnosis; title?: string; onClose?: () => void; onLogs?: () => void }) {
+function Report({ d, title, onClose, onLogs, onBisect }: { d: Diagnosis; title?: string; onClose?: () => void; onLogs?: () => void; onBisect?: () => void }) {
   if (!title && !d.problems.length) return null;
   return (
     <div className="report" role="alert">
       {title && <h3>{title}</h3>}
       {d.problems.length ? <ul>{d.problems.map((x, i) => <li key={i}><b>{x.title}</b>{x.detail && <span>{x.detail}</span>}<em>{x.fix}</em></li>)}</ul> : <p>Nie rozpoznano przyczyny. Pełny zapis jest w zakładce Logi.</p>}
-      {onClose && <footer><button onClick={onLogs}>Pokaż logi</button><button onClick={onClose}>Zamknij</button></footer>}
+      {onClose && <footer>{onBisect && <button onClick={onBisect}>Znajdź zepsuty mod</button>}<button onClick={onLogs}>Pokaż logi</button><button onClick={onClose}>Zamknij</button></footer>}
     </div>
   );
 }

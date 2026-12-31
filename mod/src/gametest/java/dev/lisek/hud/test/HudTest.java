@@ -1,6 +1,7 @@
 package dev.lisek.hud.test;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.lisek.hud.Hits;
 import dev.lisek.hud.HudScreen;
 import dev.lisek.hud.LisekHud;
 import dev.lisek.hud.Social;
@@ -18,6 +19,8 @@ import net.minecraft.world.item.Items;
 
 /** Przechodzi przez HUD, panel, zoom i (gdy ustawiono serwer testowy) funkcje społeczności. Zapisuje zrzuty ekranu. */
 public final class HudTest implements FabricClientGameTest {
+	private static final java.util.Set<String> NEW = java.util.Set.of("keys", "effects", "armor", "combo", "reach");
+
 	private static void check(boolean ok, String what) {
 		if (!ok) throw new AssertionError(what);
 	}
@@ -74,6 +77,7 @@ public final class HudTest implements FabricClientGameTest {
 			ctx.waitTicks(2);
 			check(ctx.computeOnClient(mc -> mc.gui.screen() == null), "prawy Shift zamyka panel");
 
+			this.panels(ctx, world.getServer());
 			ctx.runOnClient(mc -> LisekHud.hitboxes.cfg.on = true);
 			world.getServer().runCommand("execute as @p at @s run summon minecraft:pig ^2 ^ ^3 {NoAI:1b}");
 			String friend = System.getenv("LISEK_TEST_FRIEND");
@@ -86,6 +90,33 @@ public final class HudTest implements FabricClientGameTest {
 			ctx.getInput().pressKey(InputConstants.KEY_F2);
 			ctx.waitTicks(20);
 		}
+	}
+
+	/** Klawisze, efekty, zbroja oraz combo i zasięg po prawdziwym ciosie potwierdzonym przez serwer. */
+	private void panels(ClientGameTestContext ctx, net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext server) {
+		for (var m : LisekHud.MODULES) if (NEW.contains(m.id)) m.cfg.on = true;
+		server.runCommand("item replace entity @p armor.head with diamond_helmet[damage=340]");
+		server.runCommand("item replace entity @p armor.chest with iron_chestplate");
+		server.runCommand("effect give @p minecraft:speed 90 1");
+		server.runCommand("execute as @p at @s run summon minecraft:pig ^ ^ ^2 {NoAI:1b,Tags:[\"cel\"]}");
+		ctx.runOnClient(mc -> mc.player.setXRot(30));
+		ctx.waitTicks(15);
+		ctx.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		ctx.waitTicks(10);
+		check(ctx.computeOnClient(mc -> Hits.combo()) == 1, "combo po jednym ciosie");
+		double reach = ctx.computeOnClient(mc -> Hits.reach());
+		check(reach > 0.5 && reach < 4, "zasięg: " + reach);
+		ctx.getInput().holdKey(InputConstants.KEY_LSHIFT);
+		ctx.getInput().holdKey(InputConstants.KEY_W);
+		ctx.waitTicks(2);
+		ctx.takeScreenshot("nowe-moduly");
+		ctx.getInput().releaseKey(InputConstants.KEY_W);
+		ctx.getInput().releaseKey(InputConstants.KEY_LSHIFT);
+		server.runCommand("damage @p 1 minecraft:mob_attack by @e[tag=cel,limit=1]");
+		ctx.waitTicks(5);
+		check(ctx.computeOnClient(mc -> Hits.combo()) == 0, "otrzymany cios zeruje combo");
+		server.runCommand("tp @e[tag=cel] 0 -200 0");
+		ctx.runOnClient(mc -> mc.player.setXRot(0));
 	}
 
 	private void tab(ClientGameTestContext ctx, int n, String name) {
@@ -110,11 +141,14 @@ public final class HudTest implements FabricClientGameTest {
 				ctx.waitTicks(10);
 			}
 			String me = ctx.computeOnClient(mc -> mc.player.getUUID().toString());
+			String list = http.send(java.net.http.HttpRequest.newBuilder(URI.create(System.getenv("LISEK_SOCIAL_URL") + "/friends")).header("Authorization", "Bearer " + token).build(),
+				java.net.http.HttpResponse.BodyHandlers.ofString()).body();
+			check(list.contains("\"address\":\"test\"") && list.contains("\"mc\":\"26.4.1\""), "znajomy widzi serwer do dołączenia: " + list);
 			ws.sendText("{\"t\":\"chat\",\"to\":\"" + me + "\",\"text\":\"Hej z launchera\"}", true).join();
 			ctx.waitFor(mc -> !Social.CHAT.isEmpty(), 100);
 			ctx.takeScreenshot("znajomy-w-swiecie");
 			ws.abort();
-		} catch (java.security.NoSuchAlgorithmException e) {
+		} catch (java.security.NoSuchAlgorithmException | java.io.IOException | InterruptedException e) {
 			throw new IllegalStateException(e);
 		}
 	}

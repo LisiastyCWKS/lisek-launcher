@@ -32,6 +32,10 @@ struct Presence {
     conns: Vec<Live>,
     detail: String,
     server: Option<String>,
+    /// Serwer, do którego znajomi mogą dołączyć. Tylko za zgodą gracza.
+    join: Option<Value>,
+    /// Połączenie gry. Gdy zniknie, znika też wszystko, co o niej wiadomo.
+    game: u64,
 }
 struct App {
     db: Mutex<Connection>,
@@ -125,8 +129,8 @@ impl App {
     fn presence(&self, u: &str) -> Value {
         let l = self.live.lock().unwrap();
         match l.get(u) {
-            Some(p) => json!({"t":"presence","uuid":u,"online":true,"detail":p.detail}),
-            None => json!({"t":"presence","uuid":u,"online":false,"detail":""}),
+            Some(p) => json!({"t":"presence","uuid":u,"online":true,"detail":p.detail,"join":p.join}),
+            None => json!({"t":"presence","uuid":u,"online":false,"detail":"","join":null}),
         }
     }
     fn announce(&self, u: &str) {
@@ -194,7 +198,7 @@ async fn list_friends(State(s): State<S>, u: User) -> R {
         .map(|(id, name, acc, mine, hat)| {
             // Status widać dopiero po przyjęciu zaproszenia.
             let p = if acc { s.presence(&id) } else { json!({}) };
-            json!({"uuid":id,"name":name,"state": if acc {"friend"} else if mine {"sent"} else {"received"},"online":p["online"]==true,"detail":p["detail"].as_str().unwrap_or(""),"hat":hat})
+            json!({"uuid":id,"name":name,"state": if acc {"friend"} else if mine {"sent"} else {"received"},"online":p["online"]==true,"detail":p["detail"].as_str().unwrap_or(""),"join":p["join"],"hat":hat})
         })
         .collect();
     Ok(Json(json!({ "me": {"uuid":u.uuid,"name":u.name}, "friends": out })))
@@ -361,7 +365,7 @@ async fn serve(s: S, u: User, sock: WebSocket) {
                     last = Instant::now();
                     if budget < 1.0 { continue }
                     budget -= 1.0;
-                    if let Ok(v) = serde_json::from_str::<Value>(&t) { handle(&s, &u, &v) }
+                    if let Ok(v) = serde_json::from_str::<Value>(&t) { handle(&s, &u, conn, &v) }
                 }
                 Ok(Some(Ok(Message::Close(_)))) | Ok(None) | Ok(Some(Err(_))) | Err(_) => break,
                 _ => {}
@@ -372,6 +376,9 @@ async fn serve(s: S, u: User, sock: WebSocket) {
         let mut l = s.live.lock().unwrap();
         if let Some(p) = l.get_mut(&u.uuid) {
             p.conns.retain(|c| c.conn != conn);
+            if p.game == conn {
+                (p.detail, p.server, p.join) = Default::default();
+            }
             if p.conns.is_empty() {
                 l.remove(&u.uuid);
             }
@@ -380,7 +387,12 @@ async fn serve(s: S, u: User, sock: WebSocket) {
     s.announce(&u.uuid);
 }
 
-fn handle(s: &S, u: &User, v: &Value) {
+/// Adres trafia do argumentów gry u znajomego, więc przepuszczamy tylko host z opcjonalnym portem.
+fn valid_address(a: &str) -> bool {
+    (1..=255).contains(&a.len()) && !a.starts_with('-') && a.chars().all(|c| c.is_ascii_alphanumeric() || ".-_:[]".contains(c))
+}
+
+fn handle(s: &S, u: &User, conn: u64, v: &Value) {
     match v["t"].as_str().unwrap_or("") {
         "chat" => {
             let (to, text) = (v["to"].as_str().unwrap_or(""), v["text"].as_str().unwrap_or("").trim());
@@ -397,6 +409,11 @@ fn handle(s: &S, u: &User, v: &Value) {
             let d: String = v["detail"].as_str().unwrap_or("").chars().take(80).collect();
             if let Some(p) = s.live.lock().unwrap().get_mut(&u.uuid) {
                 p.detail = d;
+                p.game = conn;
+                p.join = v["join"]["address"].as_str().filter(|a| valid_address(a)).map(|a| {
+                    let mc: String = v["join"]["mc"].as_str().unwrap_or("").chars().take(32).collect();
+                    json!({"address":a,"mc":mc})
+                });
             }
             s.announce(&u.uuid);
         }
@@ -405,6 +422,7 @@ fn handle(s: &S, u: &User, v: &Value) {
             let srv = v["server"].as_str().filter(|x| x.len() == 64).map(String::from);
             if let Some(p) = s.live.lock().unwrap().get_mut(&u.uuid) {
                 p.server = srv.clone();
+                p.game = conn;
             }
             let (Some(srv), Some(x), Some(y), Some(z)) = (srv, v["x"].as_f64(), v["y"].as_f64(), v["z"].as_f64()) else { return };
             let dim: String = v["dim"].as_str().unwrap_or("").chars().take(64).collect();
@@ -569,6 +587,37 @@ mod tests {
             off = p["online"] == false;
         }
         assert!(off);
+    }
+
+    #[tokio::test]
+    async fn join_friend() {
+        let b = start().await;
+        let (a, c, x) = (Cl::new(&b, "Ala").await, Cl::new(&b, "Bob").await, Cl::new(&b, "Obcy").await);
+        a.call("POST", "/friends/request", json!({"name":"Bob"})).await;
+        a.call("POST", "/friends/request", json!({"name":"Obcy"})).await;
+        // Ala ma otwarty launcher i grę.
+        let (_launcher, mut game) = (a.ws().await, a.ws().await);
+        let status = |addr: &str| M::Text(json!({"t":"status","detail":"Gra","join":{"address":addr,"mc":"26.4.1"}}).to_string().into());
+        let seen = |r: (u16, Value)| r.1["friends"][0].clone();
+        let pause = || tokio::time::sleep(Duration::from_millis(100));
+        game.send(status("mc.example.org:25570")).await.unwrap();
+        pause().await;
+        // Samo zaproszenie nie ujawnia serwera.
+        assert!(seen(c.call("GET", "/friends", json!({})).await)["join"].is_null());
+        c.call("POST", "/friends/accept", json!({"uuid":a.id})).await;
+        assert_eq!(seen(c.call("GET", "/friends", json!({})).await)["join"], json!({"address":"mc.example.org:25570","mc":"26.4.1"}));
+        assert!(seen(x.call("GET", "/friends", json!({})).await)["join"].is_null());
+        for zly in ["--demo", "a b", "x/../y", ""] {
+            game.send(status(zly)).await.unwrap();
+            pause().await;
+            assert!(seen(c.call("GET", "/friends", json!({})).await)["join"].is_null(), "{zly}");
+        }
+        // Po zamknięciu gry znika serwer i opis, choć launcher nadal jest online.
+        game.send(status("mc.example.org")).await.unwrap();
+        drop(game);
+        pause().await;
+        let f = seen(c.call("GET", "/friends", json!({})).await);
+        assert_eq!((&f["online"], &f["detail"], &f["join"]), (&json!(true), &json!(""), &Value::Null));
     }
 
     #[tokio::test]

@@ -65,6 +65,18 @@ pub fn fill(s: &str, vars: &HashMap<&str, String>) -> String {
     out + rest
 }
 
+/// Host z opcjonalnym portem, bez niczego, co gra wzięłaby za kolejny argument.
+fn valid_address(a: &str) -> bool {
+    (1..=255).contains(&a.len()) && !a.starts_with('-') && a.chars().all(|c| c.is_ascii_alphanumeric() || ".-_:[]".contains(c))
+}
+fn split_address(a: &str) -> (&str, u16) {
+    let ipv6 = a.matches(':').count() > 1 && !a.contains("]:");
+    match a.rsplit_once(':') {
+        Some((h, p)) if !ipv6 => (h, p.parse().unwrap_or(25565)),
+        _ => (a, 25565),
+    }
+}
+
 impl Core {
     /// Pobiera wszystko, co potrzebne do gry, bez uruchamiania.
     pub async fn prepare(&self, id: &str) -> Result<(VersionInfo, PathBuf)> {
@@ -178,11 +190,25 @@ impl Core {
         } else if let Some(a) = &v.arguments {
             args.extend(collect(&a.game, &features).iter().map(|x| fill(x, &vars)));
         }
+        if let Some(q) = quick_server.filter(|_| !args.iter().any(|a| a == "--quickPlayMultiplayer")) {
+            // Wersje sprzed 1.20 mają osobne argumenty adresu i portu.
+            let (host, port) = split_address(q);
+            args.extend(["--server".into(), host.into(), "--port".into(), port.to_string()]);
+        }
         Ok((java, args))
     }
 
     /// Uruchamia grę. Bez konta działa wyłącznie oficjalny tryb demo.
     pub async fn launch(&self, id: &str, quick_world: Option<String>, quick_server: Option<String>) -> Result<()> {
+        if let Some(q) = &quick_server {
+            // Adres może pochodzić od znajomego.
+            if !valid_address(q) {
+                bail!("Nieprawidłowy adres serwera");
+            }
+            if self.active_account().await?.is_none() {
+                bail!("Zaloguj się, aby grać na serwerach. Demo działa tylko w pojedynkę.");
+            }
+        }
         let (kill, mut killed) = tokio::sync::mpsc::channel(1);
         {
             let mut r = self.running.lock().await;
@@ -198,16 +224,20 @@ impl Core {
                 self.progress(id, "Kopia zapasowa światów", 0, 1);
                 self.backup_all(id).await?;
             }
-            if self.settings().install_hud {
+            // Kopia do szukania zepsutego moda ma mieć dokładnie wybrane mody.
+            let test = bisect::is_test(id);
+            if self.settings().install_hud && !test {
                 self.ensure_hud(&inst).await?;
             }
             let (java, args) = self.command(id, acc.as_ref(), quick_world.as_deref(), quick_server.as_deref()).await?;
             let game = self.game_dir(id)?;
             let mut cmd = tokio::process::Command::new(&java);
             cmd.args(&args).current_dir(&game).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-            if let Some(s) = self.social.lock().await.as_ref() {
+            if let Some(s) = self.social.lock().await.as_ref().filter(|_| !test) {
                 cmd.env("LISEK_SOCIAL_URL", &s.url).env("LISEK_SOCIAL_TOKEN", &s.token);
-                cmd.env("LISEK_SHARE_POSITION", if self.settings().share_position { "1" } else { "0" });
+                let set = self.settings();
+                cmd.env("LISEK_SHARE_POSITION", if set.share_position { "1" } else { "0" });
+                cmd.env("LISEK_SHARE_SERVER", if set.share_server { "1" } else { "0" });
             }
             #[cfg(windows)]
             cmd.creation_flags(0x0800_0000);
@@ -326,6 +356,15 @@ async fn pump(core: Core, id: String, r: impl AsyncRead + Unpin, secret: Option<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn server_address() {
+        assert!(valid_address("mc.example.org:25570") && valid_address("[::1]:25565"));
+        assert!(!valid_address("--demo") && !valid_address("a b") && !valid_address(""));
+        assert_eq!(split_address("mc.example.org:25570"), ("mc.example.org", 25570));
+        assert_eq!(split_address("mc.example.org"), ("mc.example.org", 25565));
+        assert_eq!(split_address("[::1]:7"), ("[::1]", 7));
+        assert_eq!(split_address("::1"), ("::1", 25565));
+    }
     #[test]
     fn args() {
         assert_eq!(split_args(r#"-Xa  "-Db=c d" -e"#), ["-Xa", "-Db=c d", "-e"]);

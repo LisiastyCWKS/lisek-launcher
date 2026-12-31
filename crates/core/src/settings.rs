@@ -12,6 +12,8 @@ pub struct Settings {
     pub curseforge_key: String,
     pub social_url: String,
     pub share_position: bool,
+    /// Pozwala znajomym zobaczyć adres serwera i dołączyć.
+    pub share_server: bool,
     pub hide_on_launch: bool,
     pub install_hud: bool,
 }
@@ -26,6 +28,7 @@ impl Default for Settings {
             curseforge_key: option_env!("LISEK_CURSEFORGE_KEY").unwrap_or("").into(),
             social_url: option_env!("LISEK_SOCIAL_URL").unwrap_or("").into(),
             share_position: false,
+            share_server: false,
             hide_on_launch: false,
             install_hud: true,
         }

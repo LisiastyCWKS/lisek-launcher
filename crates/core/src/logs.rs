@@ -66,7 +66,7 @@ fn guess(l: &str) -> String {
     .into()
 }
 
-#[derive(Debug, Clone, Serialize, Default, PartialEq)]
+#[derive(Debug, Clone, Serialize, serde::Deserialize, Default, PartialEq)]
 pub struct Problem {
     pub title: String,
     pub detail: String,

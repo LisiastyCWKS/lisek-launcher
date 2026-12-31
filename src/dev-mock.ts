@@ -1,5 +1,5 @@
 // Dane przykładowe do podglądu UI w przeglądarce (npm run dev bez Tauri). Nie trafiają do wydania.
-import type { CoreEvent, Instance } from "./api";
+import type { BisectView, CoreEvent, Instance } from "./api";
 
 const subs = new Set<(e: CoreEvent) => void>();
 export const subscribe = (f: (e: CoreEvent) => void) => (subs.add(f), () => void subs.delete(f));
@@ -8,9 +8,10 @@ const inst = (id: string, name: string, mc: string, loader: Instance["loader"], 
   id, name, mc, loader, loader_version: loader === "vanilla" ? "" : "0.20.1", memory_mb: null, jvm_args: null, java_path: null, icon: null,
   created: 1.79e9, last_played: play ? 1.7985e9 : null, play_seconds: play, backup_on_launch: false, source: null,
 });
+let bis: BisectView | null = null;
 let list = [inst("przetrwanie", "Przetrwanie z ekipą", "26.4.1", "fabric", 190000), inst("magia", "Magia i maszyny", "1.21.1", "neoforge", 42000), inst("klasyk", "Klasyk 1.7.10", "1.7.10", "forge", 0), inst("czysty", "Czysta gra", "26.4.1", "vanilla", 4000)];
 const src = (title: string, number: string) => ({ provider: "modrinth", project: title, version: "x", title, icon: null, number });
-let settings = { theme: "system", memory_mb: 4096, jvm_args: "", ms_client_id: "", curseforge_key: "", social_url: "", share_position: false, hide_on_launch: false, install_hud: true };
+let settings = { theme: "system", memory_mb: 4096, jvm_args: "", ms_client_id: "", curseforge_key: "", social_url: "", share_position: false, share_server: false, hide_on_launch: false, install_hud: true };
 
 export function mock(cmd: string, a: Record<string, any>): unknown {
   switch (cmd) {
@@ -35,9 +36,17 @@ export function mock(cmd: string, a: Record<string, any>): unknown {
     case "share_code": return "LISEK1-q1ZKVLJSyk8sSlWyUkpUqgUA";
     case "social_online": return true;
     case "social_call":
-      if (a.path === "/friends") return { me: { uuid: "1", name: "Przyklad" }, friends: [{ uuid: "2", name: "Kasia_MC", state: "friend", online: true, detail: "Gra na serwerze", hat: "crown" }, { uuid: "3", name: "Borsuk", state: "friend", online: false, detail: "", hat: "none" }, { uuid: "4", name: "Nowy123", state: "received", online: false, detail: "", hat: "none" }] };
+      if (a.path === "/friends") return { me: { uuid: "1", name: "Przyklad" }, friends: [{ uuid: "2", name: "Kasia_MC", state: "friend", online: true, detail: "Gra na serwerze", hat: "crown", join: { address: "mc.przyklad.pl", mc: "26.4.1" } }, { uuid: "3", name: "Borsuk", state: "friend", online: false, detail: "", hat: "none" }, { uuid: "4", name: "Nowy123", state: "received", online: false, detail: "", hat: "none" }] };
       if (a.path.startsWith("/chat")) return [{ from: "2", text: "Wbijasz na serwer?", ts: 1.7984e9 }, { from: "1", text: "Za 5 minut", ts: 1.7984e9 }];
       return {};
+    case "bisect_view": return bis;
+    case "bisect_start": bis = { auto: a.auto, phase: "idle", step: 1, left: 5, total: 14, testing: [], result: null, culprits: [], problem: null, error: null }; return;
+    case "bisect_run": bis = { ...bis!, phase: "running" }; return;
+    case "bisect_answer": bis = bis!.step < 4 ? { ...bis!, phase: bis!.auto ? "running" : "idle", step: bis!.step + 1, left: bis!.left - 1, testing: ["Fabric API", "Sodium", "Iris Shaders"] }
+      : { ...bis!, phase: "done", result: "found", testing: [], culprits: [{ path: "mods/Iris.jar", name: "Iris Shaders", also: ["Dodatek do Irisa"] }, { path: "mods/Lithium.jar", name: "Lithium", also: [] }], problem: { title: "Konflikt modów", detail: "Iris nie działa z: lithium", fix: "" } }; return;
+    case "bisect_end": bis = null; return;
+    case "check_update": return { version: "0.3.0", notes: "Przykładowa aktualizacja" };
+    case "install_update": throw "To tylko podgląd";
     default: return null;
   }
 }

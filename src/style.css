@@ -239,7 +239,7 @@ kbd { display: inline-block; margin-right: 3px; padding: 1px 6px; border-radius:
 
 /* Strony z panelem po prawej */
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; height: 100%; padding: 14px 30px 26px 36px; max-width: 1500px; margin: 0 auto; }
-.back + .split { height: calc(100% - 40px); padding-top: 4px; }
+.back + .split, .back + .social { height: calc(100% - 40px); padding-top: 4px; }
 .splitmain { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 2px 4px 10px 2px; }
 .headline { display: flex; align-items: center; gap: 10px; min-height: 48px; flex-wrap: wrap; }
 .headline > div:first-child:not(.segments) { flex: 1; }

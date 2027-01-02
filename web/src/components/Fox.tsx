@@ -61,7 +61,7 @@ export function Fox({ jump, hat = "fox_ears", className = "" }: { jump: unknown;
           <Cuboid {...c} box={[8, 8, 8]} at={[0, -4, 0]} />
           {hat === "crown" && [...ring(4.4, 1.6, -8.6), ...[-3.9, 0, 3.9].map((x): [Box, [number, number, number]] => [[1.2, 1.4, 1], [x, -10, 3.9]])].map(([b, at], i) => <Cuboid key={i} {...c} box={b} color="#f2c14b" at={at} />)}
           {hat === "halo" && ring(3.6, 0.8, -11.4).map(([b, at], i) => <Cuboid key={i} {...c} box={b} color="#ffe9a8" at={at} />)}
-          {hat === "fox_ears" && [-2.7, 2.7].map((x) => <div key={x} className="absolute"><Cuboid {...c} box={[2.6, 2.4, 1.4]} color="#e0762d" at={[x, -9.2, 2.6]} /><Cuboid {...c} box={[1.2, 1.4, 0.2]} color="#2b2226" at={[x, -8.9, 3.35]} /></div>)}
+          {hat === "fox_ears" && [-2.7, 2.7].map((x) => <div key={x} className="absolute"><Cuboid {...c} box={[2.6, 2.4, 1.4]} color="#d8722c" at={[x, -9.2, 2.6]} /><Cuboid {...c} box={[1.2, 1.4, 0.2]} color="#2b2226" at={[x, -8.9, 3.35]} /></div>)}
         </motion.div>
       </motion.div>
     </motion.div>

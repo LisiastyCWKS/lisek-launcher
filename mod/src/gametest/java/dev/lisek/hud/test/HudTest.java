@@ -1,10 +1,12 @@
 package dev.lisek.hud.test;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.lisek.hud.Config;
 import dev.lisek.hud.Hits;
 import dev.lisek.hud.HudScreen;
 import dev.lisek.hud.LisekHud;
 import dev.lisek.hud.Social;
+import dev.lisek.hud.lobby.Lobby;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
@@ -12,7 +14,9 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.CameraType;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.components.debug.DebugScreenEntries;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -27,6 +31,8 @@ public final class HudTest implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext ctx) {
+		this.lobby(ctx);
+		if (System.getenv("LISEK_TEST_ONLY_MENU") != null) return;
 		try (var world = ctx.worldBuilder().create()) {
 			ctx.waitTicks(40);
 			ctx.runOnClient(mc -> {
@@ -90,6 +96,172 @@ public final class HudTest implements FabricClientGameTest {
 			ctx.getInput().pressKey(InputConstants.KEY_F2);
 			ctx.waitTicks(20);
 		}
+	}
+
+	private static Lobby.Probe probe(ClientGameTestContext ctx) {
+		return ctx.computeOnClient(mc -> Lobby.get().probe());
+	}
+
+	/** Najechanie na punkt podany w jednostkach interfejsu. */
+	private static void point(ClientGameTestContext ctx, double x, double y) {
+		int s = ctx.computeOnClient(mc -> mc.getWindow().getGuiScale());
+		ctx.getInput().setCursorPos(x * s, y * s);
+		ctx.waitTicks(2);
+	}
+
+	private static void press(ClientGameTestContext ctx, String text) {
+		int[] at = ctx.computeOnClient(mc -> {
+			for (var b : Screens.getWidgets(mc.gui.screen())) if (b.getMessage().getString().startsWith(text) && b.isActive()) return new int[] {b.getX() + b.getWidth() / 2, b.getY() + 10};
+			throw new AssertionError("brak przycisku " + text);
+		});
+		point(ctx, at[0], at[1]);
+		ctx.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		ctx.waitTicks(3);
+	}
+
+	/** Menu główne: wejście postaci, chodzenie, łapanie, emotki, krainy, ukrywanie i zwykłe menu po wyłączeniu. */
+	private void lobby(ClientGameTestContext ctx) {
+		var in = ctx.getInput();
+		ctx.waitFor(mc -> mc.gui.screen() instanceof TitleScreen && mc.gui.overlay() == null, 600);
+		ctx.waitTicks(25);
+		ctx.takeScreenshot("menu-wejscie");
+		ctx.waitFor(mc -> Lobby.get().probe().ready(), 400);
+		ctx.waitTicks(20);
+		point(ctx, 200, 40);
+		ctx.waitTicks(20);
+		ctx.takeScreenshot("menu-start");
+		var a = probe(ctx);
+		check(a.foxes() == 2 && a.quads() > 3000, "scena: " + a);
+
+		in.holdKey(InputConstants.KEY_W);
+		ctx.waitTicks(16);
+		ctx.takeScreenshot("menu-chodzi");
+		in.releaseKey(InputConstants.KEY_W);
+		var b = probe(ctx);
+		check(Math.hypot(b.x() - a.x(), b.z() - a.z()) > 1.5, "chodzenie: " + a + " -> " + b);
+		in.holdKey(InputConstants.KEY_SPACE);
+		ctx.waitTicks(4);
+		check(!probe(ctx).grounded(), "skok");
+		in.releaseKey(InputConstants.KEY_SPACE);
+		in.holdKey(InputConstants.KEY_LSHIFT);
+		ctx.waitTicks(20);
+		check(probe(ctx).sneaking(), "kucanie");
+		ctx.takeScreenshot("menu-kuca");
+		in.releaseKey(InputConstants.KEY_LSHIFT);
+		ctx.waitTicks(10);
+
+		var c = probe(ctx);
+		point(ctx, c.screenX(), c.screenY());
+		c = probe(ctx);
+		point(ctx, c.screenX(), c.screenY());
+		in.holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		ctx.waitTicks(2);
+		point(ctx, c.screenX() - 30, c.screenY() - 60);
+		ctx.waitTicks(10);
+		check(probe(ctx).carried() && probe(ctx).y() > c.y() + 0.5, "złapanie: " + probe(ctx));
+		ctx.takeScreenshot("menu-zlapany");
+		in.releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		ctx.waitTicks(30);
+		check(!probe(ctx).carried() && probe(ctx).grounded(), "upuszczenie");
+
+		for (String e : new String[] {"Tańcz", "Klaszcz", "Usiądź"}) {
+			press(ctx, "Emotki");
+			if (e.equals("Tańcz")) ctx.takeScreenshot("menu-emotki");
+			press(ctx, e);
+			check(probe(ctx).emote() != null, "emotka " + e);
+			ctx.waitTicks(12);
+			ctx.takeScreenshot("menu-" + (e.equals("Tańcz") ? "taniec" : e.equals("Klaszcz") ? "klaszcze" : "siedzi"));
+		}
+
+		ctx.waitTicks(150);
+		// Głaskanie: lis siedzi albo spaceruje, więc celujemy tuż przed kliknięciem.
+		boolean petted = false;
+		for (int i = 0; i < 12 && !petted; i++) {
+			var f = probe(ctx);
+			point(ctx, f.petX(), f.petY());
+			in.pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+			ctx.waitTicks(2);
+			petted = probe(ctx).petted();
+		}
+		check(petted, "głaskanie lisa");
+		ctx.takeScreenshot("menu-glaskanie");
+		System.out.println("LISEK menu: " + probe(ctx));
+		press(ctx, "Świat");
+		for (int i = 0; i < 6; i++) {
+			press(ctx, "Kraina");
+			ctx.waitFor(mc -> Lobby.get().probe().ready(), 400);
+			int want = i;
+			check(probe(ctx).biome() == want, "kraina " + want + ": " + probe(ctx));
+			if (i == 2 || i == 3) press(ctx, "Pora");
+			ctx.waitTicks(30);
+			ctx.takeScreenshot("menu-kraina-" + i);
+		}
+		press(ctx, "Pora");
+		ctx.waitTicks(40);
+		ctx.takeScreenshot("menu-noc");
+		press(ctx, "Lisy");
+		check(probe(ctx).foxes() == 0, "lisy wyłączone");
+		press(ctx, "Lisy");
+		ctx.runOnClient(mc -> {
+			var l = Config.get().lobby;
+			l.land = 0;
+			l.time = 1;
+			Social.friends = java.util.List.of(new Social.Friend("069a79f4-44e9-4726-a5be-fca90e38aaf5", "Ola", true, ""), new Social.Friend("853c80ef-3c37-49fd-aa49-938b674adae6", "Bartek", true, ""));
+			Lobby.get().changed();
+		});
+		ctx.waitTicks(5);
+		ctx.waitFor(mc -> Lobby.get().probe().ready(), 400);
+		ctx.waitTicks(40);
+		check(probe(ctx).guests() == 2, "znajomi obok");
+		press(ctx, "Świat");
+		ctx.waitTicks(20);
+		ctx.takeScreenshot("menu-znajomi");
+		in.pressKey(InputConstants.KEY_H);
+		ctx.waitTicks(3);
+		ctx.takeScreenshot("menu-ukryte");
+		in.pressKey(InputConstants.KEY_ESCAPE);
+		ctx.waitTicks(3);
+		ctx.runOnClient(mc -> Social.friends = java.util.List.of());
+
+		press(ctx, text(ctx, "menu.options"));
+		check(!(ctx.computeOnClient(mc -> mc.gui.screen()) instanceof TitleScreen), "Opcje się otwierają");
+		ctx.waitTicks(10);
+		ctx.takeScreenshot("menu-opcje");
+		in.pressKey(InputConstants.KEY_ESCAPE);
+		ctx.waitForScreen(TitleScreen.class);
+		in.resizeWindow(640, 480);
+		ctx.waitTicks(30);
+		ctx.takeScreenshot("menu-male");
+		press(ctx, "Świat");
+		ctx.waitTicks(15);
+		ctx.takeScreenshot("menu-male-swiat");
+		press(ctx, "Świat");
+		in.resizeWindow(1920, 1080);
+		ctx.waitTicks(30);
+		ctx.takeScreenshot("menu-duze");
+		System.out.println("LISEK duże: " + probe(ctx));
+		in.pressKey(InputConstants.KEY_TAB);
+		ctx.waitTicks(2);
+		check(ctx.computeOnClient(mc -> mc.gui.screen().getFocused() != null), "Tab zaznacza przyciski");
+		in.resizeWindow(854, 480);
+		ctx.waitTicks(5);
+
+		ctx.runOnClient(mc -> {
+			LisekHud.lobby.cfg.on = false;
+			mc.gui.setScreen(new TitleScreen());
+		});
+		ctx.waitTicks(10);
+		ctx.takeScreenshot("menu-zwykle");
+		ctx.runOnClient(mc -> {
+			LisekHud.lobby.cfg.on = true;
+			mc.gui.setScreen(new TitleScreen());
+		});
+		ctx.waitTicks(5);
+		check(Lobby.active(), "scena działa do końca testu");
+	}
+
+	private static String text(ClientGameTestContext ctx, String key) {
+		return ctx.computeOnClient(mc -> net.minecraft.network.chat.Component.translatable(key).getString());
 	}
 
 	/** Klawisze, efekty, zbroja oraz combo i zasięg po prawdziwym ciosie potwierdzonym przez serwer. */

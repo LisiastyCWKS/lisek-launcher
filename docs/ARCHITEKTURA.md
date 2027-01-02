@@ -42,6 +42,7 @@ Dane leżą w katalogu aplikacji: wspólne `versions`, `libraries`, `assets`, `j
 ## Ograniczenia
 
 - HUD działa na Fabric i Minecrafcie 26.4.1. Inne wersje wymagają osobnych buildów `lisek-hud-<wersja>.jar`.
+- Menu główne z postacią (`mod/.../hud/lobby/`): `Land` buduje krainę z bloków tym samym wzorem co `src/terrain.ts`, `Lobby` rusza postacią i kamerą, `LobbyRenderer` rysuje scenę 3D pod przyciskami, a `Title` układa menu. Tekstury, skiny i model lisa pochodzą z uruchomionej gry i nie ma ich w modzie. Gdy scena zgłosi błąd, wraca zwykłe tło gry.
 - Panel „Mody” otwiera ekrany ustawień modów zgodnych z Mod Menu i wymaga Mod Menu. Nie generuje ekranów dla pozostałych.
 - OptiFine nie pozwala na automatyczne pobieranie, więc zestaw używa Sodium i Irisa. Własny plik można dodać ręcznie.
 - Sieci z wieloma światami pod jednym adresem mogą pokazać znajomego z innego świata.

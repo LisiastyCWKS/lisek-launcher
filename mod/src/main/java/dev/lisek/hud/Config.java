@@ -2,6 +2,7 @@ package dev.lisek.hud;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import dev.lisek.hud.lobby.Mood;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,6 +28,8 @@ public final class Config {
 	public Map<String, Entry> modules = new LinkedHashMap<>();
 	public int crosshairSize = 5, crosshairGap = 2;
 	public float zoom = 4;
+	/** Menu główne z postacią. */
+	public Mood lobby = new Mood();
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("lisek-hud.json");
@@ -58,6 +61,8 @@ public final class Config {
 		}
 		c.crosshairSize = Math.clamp(c.crosshairSize, 1, 20);
 		c.crosshairGap = Math.clamp(c.crosshairGap, 0, 10);
+		if (c.lobby == null) c.lobby = new Mood();
+		c.lobby.fix();
 		c.zoom = Math.clamp(c.zoom, 1.5f, 20);
 		return c;
 	}

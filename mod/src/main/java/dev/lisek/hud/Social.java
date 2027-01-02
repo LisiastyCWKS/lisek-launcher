@@ -21,6 +21,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.texture.Base64TextureProvider2d;
@@ -215,7 +216,7 @@ public final class Social {
 			p.addProperty("z", mc.player.getZ());
 			send(p);
 		}
-		if (ticks % 40 == 0 && mc.level != null) loadCosmetics(mc);
+		if (ticks % 40 == 0) loadCosmetics(mc);
 		if (ticks % 6000 == 0) COSMETICS.clear();
 	}
 
@@ -228,7 +229,9 @@ public final class Social {
 	}
 
 	private static void loadCosmetics(Minecraft mc) {
-		List<String> ids = mc.level.players().stream().map(p -> p.getUUID().toString()).filter(u -> !COSMETICS.containsKey(u)).limit(100).toList();
+		// W menu głównym widać własną postać i znajomych.
+		Stream<String> who = mc.level != null ? mc.level.players().stream().map(p -> p.getUUID().toString()) : Stream.concat(Stream.of(mc.getUser().getProfileId().toString()), friends.stream().map(Friend::uuid));
+		List<String> ids = who.filter(u -> !COSMETICS.containsKey(u)).limit(100).toList();
 		if (ids.isEmpty()) return;
 		ids.forEach(u -> COSMETICS.put(u, NONE));
 		HTTP.sendAsync(HttpRequest.newBuilder(URI.create(URL + "/cosmetics?uuids=" + String.join(",", ids))).timeout(Duration.ofSeconds(10)).build(), HttpResponse.BodyHandlers.ofString()).thenAccept(r -> {

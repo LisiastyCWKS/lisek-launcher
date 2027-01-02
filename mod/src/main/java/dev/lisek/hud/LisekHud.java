@@ -1,6 +1,7 @@
 package dev.lisek.hud;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.lisek.hud.lobby.Title;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -26,7 +27,7 @@ import org.slf4j.LoggerFactory;
 public final class LisekHud implements ClientModInitializer {
 	public static final Logger LOG = LoggerFactory.getLogger("Lisek HUD");
 	public static final List<Module> MODULES = new ArrayList<>();
-	public static Module zoom, crosshair, hitboxes, friends;
+	public static Module zoom, crosshair, hitboxes, friends, lobby;
 	private static KeyMapping menuKey, zoomKey;
 	private static float zoomNow = 1;
 	private static boolean hitboxesApplied;
@@ -53,6 +54,7 @@ public final class LisekHud implements ClientModInitializer {
 		crosshair = add("crosshair", "Własny celownik", "Krzyżyk o regulowanym rozmiarze", false, 0, 0, null);
 		hitboxes = add("hitboxes", "Hitboxy", "Obrys trafienia stworzeń i graczy", false, 0, 0, null);
 		friends = add("friends", "Znajomi w świecie", "Nick i odległość znajomych, którzy to udostępniają", true, 0, 0, null);
+		lobby = add("lobby", "Menu z postacią", "Własna kraina i postać w menu głównym", true, 0, 0, null);
 
 		KeyMapping.Category cat = KeyMapping.Category.register(id("main"));
 		menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.lisek_hud.menu", InputConstants.KEY_RSHIFT, cat));
@@ -71,6 +73,7 @@ public final class LisekHud implements ClientModInitializer {
 			Config.get().save();
 			Social.stop();
 		});
+		Title.register();
 		Social.start();
 		LOG.info("Lisek HUD gotowy, modułów: {}", MODULES.size());
 	}

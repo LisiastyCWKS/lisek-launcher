@@ -2,6 +2,6 @@
   "required": true,
   "package": "dev.lisek.hud.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["CameraMixin", "ItemCooldownsMixin", "LivingEntityMixin", "MouseHandlerMixin", "MultiPlayerGameModeMixin", "PlayerSkinMixin"],
+  "client": ["CameraMixin", "ItemCooldownsMixin", "LivingEntityMixin", "MouseHandlerMixin", "MultiPlayerGameModeMixin", "PlayerSkinMixin", "ScreenMixin", "TitleScreenMixin"],
   "injectors": { "defaultRequire": 1 }
 }

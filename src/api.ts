@@ -20,7 +20,10 @@ export interface Item {
   path: string; name: string; kind: Kind; enabled: boolean; size: number;
   source: { provider: Provider; project: string; version: string; title: string; icon: string | null; number: string } | null;
 }
-export interface Hit { provider: Provider; id: string; title: string; description: string; author: string; icon: string | null; downloads: number; url: string }
+export interface Hit { provider: Provider; id: string; title: string; description: string; author: string; icon: string | null; downloads: number; url: string; banner: string | null }
+export interface Project { title: string; description: string; body: string; icon: string | null; downloads: number; updated: string; license: string; gallery: [string, string][]; links: [string, string][] }
+export interface Release { id: string; name: string; number: string; date: string; channel: string; size: number }
+export interface Shot { name: string; size: number; modified: number }
 export interface Update { path: string; title: string; from: string; to: string; version: string }
 export interface World { folder: string; size: number; modified: number }
 export interface Backup { file: string; world: string; size: number; created: number }

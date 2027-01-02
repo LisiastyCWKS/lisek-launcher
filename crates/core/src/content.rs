@@ -73,6 +73,34 @@ pub struct Search {
     pub loader: Option<Loader>,
     #[serde(default)]
     pub offset: u32,
+    /// Kategoria Modrinth. CurseForge ma własne i na razie ich nie pokazujemy.
+    #[serde(default)]
+    pub category: Option<String>,
+    #[serde(default)]
+    pub sort: Sort,
+}
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Sort {
+    #[default]
+    Relevance,
+    Downloads,
+    Updated,
+    Newest,
+}
+/// Strona projektu w katalogu.
+#[derive(Debug, Clone, Serialize)]
+pub struct Project {
+    pub title: String,
+    pub description: String,
+    /// Opis od autora: Markdown z Modrinth albo HTML z CurseForge. Przed pokazaniem trzeba go oczyścić.
+    pub body: String,
+    pub icon: Option<String>,
+    pub downloads: u64,
+    pub updated: String,
+    pub license: String,
+    pub gallery: Vec<(String, String)>,
+    pub links: Vec<(String, String)>,
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct Hit {
@@ -84,6 +112,7 @@ pub struct Hit {
     pub icon: Option<String>,
     pub downloads: u64,
     pub url: String,
+    pub banner: Option<String>,
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct Release {
@@ -216,10 +245,20 @@ impl Core {
                         facets.push(ls.iter().map(|l| format!("categories:{l}")).collect());
                     }
                 }
+                if let Some(c) = q.category.as_ref().filter(|c| !c.is_empty()) {
+                    facets.push(vec![format!("categories:{c}")]);
+                }
+                let index = match q.sort {
+                    Sort::Relevance if q.query.is_empty() => "downloads",
+                    Sort::Relevance => "relevance",
+                    Sort::Downloads => "downloads",
+                    Sort::Updated => "updated",
+                    Sort::Newest => "newest",
+                };
                 let u = url::Url::parse_with_params(
                     &format!("{MR}/search"),
                     [("query", q.query.as_str()), ("facets", &serde_json::to_string(&facets)?), ("offset", &q.offset.to_string()), ("limit", "20"),
-                     ("index", if q.query.is_empty() { "downloads" } else { "relevance" })],
+                     ("index", index)],
                 )?;
                 let v: Value = self.http.json_cached(u.as_str()).await?;
                 let hits = v["hits"].as_array().into_iter().flatten().map(|h| Hit {
@@ -231,11 +270,18 @@ impl Core {
                     icon: h["icon_url"].as_str().filter(|x| !x.is_empty()).map(Into::into),
                     downloads: h["downloads"].as_u64().unwrap_or(0),
                     url: format!("https://modrinth.com/{}/{}", q.kind.id(), s(&h["slug"])),
+                    banner: h["featured_gallery"].as_str().or(h["gallery"][0].as_str()).map(Into::into),
                 });
                 Ok((hits.collect(), v["total_hits"].as_u64().unwrap_or(0)))
             }
             Provider::Curseforge => {
-                let mut p = format!("/mods/search?gameId=432&classId={}&index={}&pageSize=20&sortField=2&sortOrder=desc", q.kind.cf_class(), q.offset);
+                let sort = match q.sort {
+                    Sort::Relevance => 2,
+                    Sort::Downloads => 6,
+                    Sort::Updated => 3,
+                    Sort::Newest => 11,
+                };
+                let mut p = format!("/mods/search?gameId=432&classId={}&index={}&pageSize=20&sortField={sort}&sortOrder=desc", q.kind.cf_class(), q.offset);
                 p += &format!("&searchFilter={}", url::form_urlencoded::byte_serialize(q.query.as_bytes()).collect::<String>());
                 if let Some(v) = q.mc.as_ref().filter(|v| !v.is_empty()) {
                     p += &format!("&gameVersion={v}");
@@ -253,8 +299,48 @@ impl Core {
                     icon: h["logo"]["thumbnailUrl"].as_str().map(Into::into),
                     downloads: h["downloadCount"].as_f64().unwrap_or(0.0) as u64,
                     url: s(&h["links"]["websiteUrl"]),
+                    banner: h["screenshots"][0]["thumbnailUrl"].as_str().map(Into::into),
                 });
                 Ok((hits.collect(), v["pagination"]["totalCount"].as_u64().unwrap_or(0)))
+            }
+        }
+    }
+
+    pub async fn project(&self, p: Provider, project: &str) -> Result<Project> {
+        if project.is_empty() || !project.chars().all(|c| c.is_ascii_alphanumeric() || "-_".contains(c)) {
+            bail!("Zły identyfikator projektu");
+        }
+        let links = |v: &Value, names: &[(&str, &str)]| names.iter().filter_map(|(k, n)| Some((n.to_string(), v[*k].as_str().filter(|u| u.starts_with("https://"))?.to_string()))).collect();
+        match p {
+            Provider::Modrinth => {
+                let v: Value = self.http.json_cached(&format!("{MR}/project/{project}")).await?;
+                let lic = &v["license"];
+                Ok(Project {
+                    title: s(&v["title"]),
+                    description: s(&v["description"]),
+                    body: s(&v["body"]),
+                    icon: v["icon_url"].as_str().map(Into::into),
+                    downloads: v["downloads"].as_u64().unwrap_or(0),
+                    updated: s(&v["updated"]),
+                    license: lic["name"].as_str().filter(|n| !n.is_empty()).map(Into::into).unwrap_or_else(|| s(&lic["id"]).replace("LicenseRef-", "")),
+                    gallery: v["gallery"].as_array().into_iter().flatten().map(|g| (s(&g["url"]), s(&g["title"]))).collect(),
+                    links: links(&v, &[("source_url", "Kod źródłowy"), ("issues_url", "Zgłoszenia błędów"), ("wiki_url", "Wiki"), ("discord_url", "Discord")]),
+                })
+            }
+            Provider::Curseforge => {
+                let v = self.cf(&format!("/mods/{project}"), None).await?;
+                let (v, body) = (&v["data"], self.cf(&format!("/mods/{project}/description"), None).await?);
+                Ok(Project {
+                    title: s(&v["name"]),
+                    description: s(&v["summary"]),
+                    body: s(&body["data"]),
+                    icon: v["logo"]["thumbnailUrl"].as_str().map(Into::into),
+                    downloads: v["downloadCount"].as_f64().unwrap_or(0.0) as u64,
+                    updated: s(&v["dateModified"]),
+                    license: String::new(),
+                    gallery: v["screenshots"].as_array().into_iter().flatten().map(|g| (s(&g["url"]), s(&g["title"]))).collect(),
+                    links: links(&v["links"], &[("sourceUrl", "Kod źródłowy"), ("issuesUrl", "Zgłoszenia błędów"), ("wikiUrl", "Wiki")]),
+                })
             }
         }
     }

@@ -39,11 +39,11 @@ export function useLoad<T>(f: () => Promise<T>, deps: unknown[], initial: T) {
   return { data, setData, error, loading, reload: () => setN((x) => x + 1) };
 }
 
-export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Modal({ title, onClose, children, wide, full }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; full?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (!ref.current?.open) ref.current?.showModal(); }, []);
   return (
-    <dialog ref={ref} className={wide ? "modal wide" : "modal"} onClose={onClose} aria-label={title}>
+    <dialog ref={ref} className={full ? "modal full" : wide ? "modal wide" : "modal"} onClose={onClose} aria-label={title}>
       <header><h2>{title}</h2><button className="icon" aria-label="Zamknij" onClick={() => ref.current?.close()}><X size={18} /></button></header>
       {children}
     </dialog>
@@ -66,6 +66,9 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
       {items.map(([k, l]) => <button key={k} role="tab" aria-selected={k === value} onClick={() => onChange(k)}>{l}</button>)}
     </div>
   );
+}
+export function Segments<T extends string>({ label, value, onChange, items }: { label: string; value: T; onChange: (v: T) => void; items: [T, ReactNode, string?][] }) {
+  return <div className="segments" role="group" aria-label={label}>{items.map(([k, n, title]) => <button key={k} type="button" aria-pressed={k === value} aria-label={title} title={title} onClick={() => onChange(k)}>{n}</button>)}</div>;
 }
 export function Empty({ children }: { children: ReactNode }) {
   return <div className="empty">{children}</div>;

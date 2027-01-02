@@ -15,6 +15,7 @@ pub mod official;
 pub mod pack;
 pub mod settings;
 pub mod share;
+pub mod shots;
 pub mod skin;
 pub mod social;
 pub mod sync;

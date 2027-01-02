@@ -9,9 +9,18 @@ const inst = (id: string, name: string, mc: string, loader: Instance["loader"], 
   created: 1.79e9, last_played: play ? 1.7985e9 : null, play_seconds: play, backup_on_launch: false, source: null,
 });
 let bis: BisectView | null = null;
-let list = [inst("przetrwanie", "Przetrwanie z ekipą", "26.4.1", "fabric", 190000), inst("magia", "Magia i maszyny", "1.21.1", "neoforge", 42000), inst("klasyk", "Klasyk 1.7.10", "1.7.10", "forge", 0), inst("czysty", "Czysta gra", "26.4.1", "vanilla", 4000)];
+const packed = (i: Instance, source: string): Instance => ({ ...i, source });
+let list = location.hash === "#pusto" ? [] : [inst("przetrwanie", "Przetrwanie z ekipą", "26.4.1", "fabric", 190000), packed(inst("magia", "Magia i maszyny", "1.21.1", "neoforge", 42000), "modpack"), packed(inst("klasyk", "Klasyk 1.7.10", "1.7.10", "forge", 0), "Prism Launcher"), inst("czysty", "Czysta gra", "26.4.1", "vanilla", 4000)];
 const src = (title: string, number: string) => ({ provider: "modrinth", project: title, version: "x", title, icon: null, number });
 let settings = { theme: "system", memory_mb: 4096, jvm_args: "", ms_client_id: "", curseforge_key: "", social_url: "", share_position: false, share_server: false, hide_on_launch: false, install_hud: true, skin_name: "" };
+
+/** Obrazek zastępczy do podglądu. */
+function shot(seed: string) {
+  const c = document.createElement("canvas"), g = c.getContext("2d")!, h = [...seed].reduce((x, y) => x + y.charCodeAt(0) * 37, 0) % 360;
+  c.width = 32; c.height = 18;
+  for (let i = 0; i < 576; i++) { g.fillStyle = `hsl(${h} 45% ${i / 32 > 11 ? 24 + (i * 7) % 9 : 58 + (i * 5) % 7}%)`; g.fillRect(i % 32, i >> 5, 1, 1); }
+  return c.toDataURL();
+}
 
 export function mock(cmd: string, a: Record<string, any>): unknown {
   switch (cmd) {
@@ -30,7 +39,11 @@ export function mock(cmd: string, a: Record<string, any>): unknown {
     case "install_preset": case "running": case "detect_imports": case "scan_import": return [];
     case "content": return [["Sodium", "mod", "0.9.1"], ["Iris Shaders", "mod", "1.11"], ["Lithium", "mod", "0.22"], ["Faithful 32x", "resourcepack", "26.4"], ["Complementary", "shader", "r6"]].map(([t, kind, v], n) => ({ path: `mods/${t}.jar`, name: `${t}.jar`, kind, enabled: n !== 2, size: 1.2e6 * (n + 1), source: src(t, v) }));
     case "updates": return [{ path: "mods/Sodium.jar", title: "Sodium", from: "0.9.1", to: "0.9.2", version: "y" }];
-    case "search": return [[["Sodium", "Szybszy silnik renderowania"], ["Lithium", "Optymalizacja logiki gry"], ["Iris Shaders", "Obsługa shaderów zgodna z Sodium"], ["JEI", "Przeglądarka przedmiotów i przepisów"]].map(([title, description]) => ({ provider: "modrinth", id: title, title, description, author: "autor", icon: null, downloads: 81234567, url: "" })), 4];
+    case "search": return [[["Sodium", "Szybszy silnik renderowania"], ["Lithium", "Optymalizacja logiki gry"], ["Iris Shaders", "Obsługa shaderów zgodna z Sodium"], ["JEI", "Przeglądarka przedmiotów i przepisów"]].map(([title, description]) => ({ provider: "modrinth", id: title, title, description, author: "autor", icon: null, downloads: 81234567, url: "https://modrinth.com/mod/x", banner: title === "JEI" ? null : shot(title) })), 480];
+    case "project": return { title: a.project, description: "", body: "# Opis\n\n**Pogrubienie**, [odnośnik](https://example.com) i lista:\n\n- pierwsza\n- druga\n\n<img src=x onerror=alert(1)><script>window.zle=1</script><a href=\"javascript:alert(1)\">zły</a>\n\n| A | B |\n|---|---|\n| 1 | 2 |", icon: null, downloads: 81234567, updated: "2026-12-08T17:00:48Z", license: "MIT", gallery: [[shot("a"), "Widok"], [shot("b"), ""]], links: [["Kod źródłowy", "https://github.com/x/y"]] };
+    case "releases": return ["0.9.2", "0.9.1", "0.9.0-beta"].map((n) => ({ id: n, name: `Wersja ${n}`, number: n, date: "2026-12-08T17:00:48Z", channel: n.includes("beta") ? "beta" : "release", size: 1.4e6 }));
+    case "screenshots": return [1, 2, 3, 4, 5].map((n) => ({ name: `2026-12-3${n % 2}_10.0${n}.00.png`, size: 9e5 * n, modified: 1.7984e9 - n * 9000 }));
+    case "screenshot": return shot(a.name);
     case "worlds": return [{ folder: "Nowy świat", size: 2.4e8, modified: 1.7984e9 }];
     case "backups": return [{ file: "Nowy świat__20261230-101500-ab12.zip", world: "Nowy świat", size: 1.1e8, created: 1.7984e9 }];
     case "log_files": return [{ name: "crash-reports/crash-2026-12-30.txt", size: 40000, modified: 1.7984e9 }, { name: "logs/latest.log", size: 120000, modified: 1.7983e9 }];

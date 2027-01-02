@@ -49,6 +49,10 @@ cmd!(stop(id: String) -> () = |c| c.stop(&id).await);
 cmd!(running() -> Vec<String> = |c| Ok::<_, Error>(c.running.lock().await.keys().cloned().collect()));
 cmd!(content(id: String) -> Vec<Item> = |c| c.content(&id));
 cmd!(search(query: Search) -> (Vec<Hit>, u64) = |c| c.search(&query).await);
+cmd!(project(provider: Provider, project: String) -> Project = |c| c.project(provider, &project).await);
+cmd!(screenshots(id: String) -> Vec<shots::Shot> = |c| c.screenshots(&id));
+cmd!(screenshot(id: String, name: String) -> String = |c| c.screenshot(&id, &name));
+cmd!(delete_screenshot(id: String, name: String) -> () = |c| c.delete_screenshot(&id, &name));
 cmd!(releases(provider: Provider, kind: Kind, project: String, mc: Option<String>, loader: Option<Loader>) -> Vec<Release> = |c| c.releases(provider, kind, &project, mc.as_deref(), loader).await);
 cmd!(install_content(id: String, provider: Provider, kind: Kind, project: String, version: Option<String>, world: Option<String>) -> Vec<String> = |c| c.install_content(&id, provider, kind, &project, version.as_deref(), world.as_deref()).await);
 cmd!(install_preset(id: String, preset: String) -> Vec<String> = |c| c.install_preset(&id, &preset).await);
@@ -165,6 +169,16 @@ fn open_page(app: tauri::AppHandle, url: String) -> Res<()> {
     app.opener().open_url(url, None::<&str>).map_err(e)
 }
 
+/// Odnośnik z opisu moda. Okno pokazuje pełny adres i pyta, zanim tu trafi.
+#[tauri::command]
+fn open_link(app: tauri::AppHandle, url: String) -> Res<()> {
+    let u = url::Url::parse(&url).map_err(|_| "Nieprawidłowy adres".to_string())?;
+    if u.scheme() != "https" || !u.username().is_empty() || u.password().is_some() {
+        return Err("Otwieramy tylko zwykłe adresy https".into());
+    }
+    app.opener().open_url(u.as_str(), None::<&str>).map_err(e)
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -211,7 +225,7 @@ fn main() {
             presets, toggle_content, remove_content, add_local, updates, apply_update, install_modpack, install_pack_file, export_pack, share_code,
             import_code, publish_pack, detect_imports, scan_import, import_instance, sync_instances, worlds, backups, backup_world, restore_backup,
             delete_backup, log_files, read_log, social_connect, social_disconnect, social_online, social_send, social_call, upload_cape, upload_skin,
-            open_folder, open_page, check_update, install_update,
+            open_folder, open_page, open_link, project, screenshots, screenshot, delete_screenshot, check_update, install_update,
             player_skin, official_available, launch_official, demo_allowed, bisect_view, bisect_start, bisect_run, bisect_answer, bisect_end
         ])
         .run(tauri::generate_context!())

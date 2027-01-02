@@ -23,7 +23,7 @@ async fn main() -> Result<()> {
         "prepare" => println!("java: {}", core.prepare(arg(2)).await?.1.display()),
         "preset" => println!("brak: {:?}", core.install_preset(arg(2), arg(3)).await?),
         "search" => {
-            let q = Search { provider: Provider::Modrinth, kind: Kind::Mod, query: arg(2).into(), mc: Some(arg(3).into()), loader: Loader::parse(arg(4)), offset: 0 };
+            let q = Search { provider: Provider::Modrinth, kind: Kind::Mod, query: arg(2).into(), mc: Some(arg(3).into()), loader: Loader::parse(arg(4)), offset: 0, category: None, sort: Sort::Relevance };
             for h in core.search(&q).await?.0 { println!("{} {}", h.id, h.title) }
         }
         "install" => println!("{:?}", core.install_content(arg(2), Provider::Modrinth, Kind::Mod, arg(3), a.get(4).map(String::as_str), None).await?),

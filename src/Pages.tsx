@@ -1,61 +1,11 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { Download, ExternalLink, LogIn, Send, UserPlus } from "lucide-react";
+import { LogIn, Send, UserPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { type Account, type AppUpdate, call, count, type CoreEvent, type Found, type Friend, type Hit, type Installed, type Instance, type Kind, kindName, type Loader, loaderName, type Manifest, type Provider, type Settings, type World } from "./api";
-import { Memory } from "./Profile";
-import { Empty, Field, Icon, Modal, Switch, Tabs, useLoad, useTask, useToast } from "./ui";
+import { type Account, call, type CoreEvent, type Found, type Friend, type Installed, type Instance, type Loader, loaderName, type Manifest, type Settings } from "./api";
+import { Empty, Field, Modal, Tabs, useLoad, useTask, useToast } from "./ui";
 
-export function Browse({ inst, all, kind: k0, pick, done }: { inst?: Instance; all: Instance[]; kind: Kind; pick: (id: string) => void; done: (i: Installed) => void }) {
-  const [provider, setProvider] = useState<Provider>("modrinth");
-  const [kind, setKind] = useState<Kind>(k0);
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState(0);
-  const [world, setWorld] = useState("");
-  const [busyId, setBusyId] = useState("");
-  const [got, setGot] = useState<string[]>([]);
-  const [, run] = useTask();
-  const toast = useToast();
-  useEffect(() => { const t = setTimeout(() => { setQuery(q); setPage(0); }, 300); return () => clearTimeout(t); }, [q]);
-  useEffect(() => setGot([]), [inst?.id]);
-  const pack = kind === "modpack";
-  const res = useLoad<[Hit[], number]>(() => call("search", { query: { provider, kind, query, mc: pack ? null : inst?.mc ?? null, loader: pack ? null : inst?.loader ?? null, offset: page * 20 } }), [provider, kind, query, page, inst?.id], [[], 0]);
-  const worlds = useLoad<World[]>(() => (kind === "datapack" && inst ? call("worlds", { id: inst.id }) : Promise.resolve([])), [kind, inst?.id], []);
-  const w = world || worlds.data[0]?.folder || null;
-  const install = (h: Hit) => {
-    setBusyId(h.id);
-    void run(async () => {
-      if (pack) return done(await call<Installed>("install_modpack", { provider, project: h.id, version: null }));
-      const l = await call<string[]>("install_content", { id: inst!.id, provider, kind, project: h.id, version: null, world: w });
-      setGot((g) => [...g, h.id]);
-      toast(l.length > 1 ? `Zainstalowano ${h.title} i ${l.length - 1} wymagane` : `Zainstalowano ${h.title}`);
-    }).finally(() => setBusyId(""));
-  };
-  const blocked = !pack && (!inst || (kind === "mod" && inst.loader === "vanilla") || (kind === "datapack" && !w));
-  return (
-    <section className="page">
-      <h1>Katalog</h1>
-      <Tabs value={kind} onChange={(k) => { setKind(k); setPage(0); }} items={(["mod", "resourcepack", "shader", "datapack", "modpack"] as Kind[]).map((k) => [k, kindName[k]])} />
-      <div className="toolbar">
-        <input type="search" autoFocus placeholder={`Szukaj: ${kindName[kind].toLowerCase()}`} aria-label="Szukaj w katalogu" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select aria-label="Źródło" value={provider} onChange={(e) => { setProvider(e.target.value as Provider); setPage(0); }}><option value="modrinth">Modrinth</option><option value="curseforge">CurseForge</option></select>
-        {!pack && <select aria-label="Instaluj do profilu" value={inst?.id ?? ""} onChange={(e) => pick(e.target.value)}>{!inst && <option value="">Wybierz profil</option>}{all.map((i) => <option key={i.id} value={i.id}>Do: {i.name}</option>)}</select>}
-        {kind === "datapack" && <select aria-label="Świat" value={w ?? ""} onChange={(e) => setWorld(e.target.value)}>{!worlds.data.length && <option value="">Brak światów</option>}{worlds.data.map((x) => <option key={x.folder}>{x.folder}</option>)}</select>}
-      </div>
-      {kind === "mod" && inst?.loader === "vanilla" && <p className="warn">Ten profil nie ma loadera. Wybierz Fabric, Quilt, Forge lub NeoForge w ustawieniach profilu.</p>}
-      {res.error ? <Empty>{res.error}</Empty> : !res.loading && !res.data[0].length && <Empty>Brak wyników{inst && !pack ? ` dla Minecrafta ${inst.mc}` : ""}.</Empty>}
-      <ul className={"rows" + (res.loading ? " dim" : "")}>{res.data[0].map((h) => (
-        <li key={h.id}><Icon src={h.icon} name={h.title} /><div><b>{h.title}</b><span>{h.description}</span><small>{h.author}, {count(h.downloads)} pobrań</small></div>
-          {h.url && <button className="icon" aria-label={`Strona ${h.title}`} onClick={() => run(() => call("open_page", { url: h.url }))}><ExternalLink size={16} /></button>}
-          <button className="primary" disabled={blocked || !!busyId || got.includes(h.id)} onClick={() => install(h)}><Download size={16} /> {busyId === h.id ? "Instalowanie…" : got.includes(h.id) ? "Zainstalowano" : "Zainstaluj"}</button></li>
-      ))}</ul>
-      {res.data[1] > 20 && <div className="pager"><button disabled={!page} onClick={() => setPage(page - 1)}>Poprzednie</button><span>Strona {page + 1} z {count(Math.ceil(res.data[1] / 20))}</span><button disabled={(page + 1) * 20 >= res.data[1]} onClick={() => setPage(page + 1)}>Następne</button></div>}
-    </section>
-  );
-}
-
-export function NewProfile({ onClose, done, code: c0 }: { onClose: () => void; done: (i: Installed) => void; code: string }) {
-  const [tab, setTab] = useState<"new" | "code" | "import">(c0 ? "code" : "new");
+export function NewProfile({ onClose, done, code: c0, start = "new" }: { start?: "new" | "import"; onClose: () => void; done: (i: Installed) => void; code: string }) {
+  const [tab, setTab] = useState<"new" | "code" | "import">(c0 ? "code" : start);
   const [name, setName] = useState("");
   const [mc, setMc] = useState("");
   const [snap, setSnap] = useState(false);
@@ -168,60 +118,6 @@ export function Social({ settings, account, events, goSettings, all, onJoin }: {
         <form className="inline" onSubmit={(e) => { e.preventDefault(); const t = text.trim(); if (t) void run(() => call("social_send", { message: { t: "chat", to: peer, text: t } })).then((ok) => ok && setText("")); }}><input maxLength={500} autoFocus placeholder={`Napisz do ${sel.name}`} aria-label="Wiadomość" value={text} onChange={(e) => setText(e.target.value)} /><button className="primary icon" aria-label="Wyślij"><Send size={16} /></button></form>
       </> : <Empty>Wybierz znajomego, aby otworzyć czat.</Empty>}</div>
       {joining?.join && <Join friend={joining} all={all} onClose={() => setJoining(undefined)} onJoin={onJoin} />}
-    </section>
-  );
-}
-
-const HATS: [string, string][] = [["none", "Brak"], ["fox_ears", "Uszy lisa"], ["crown", "Korona"], ["halo", "Aureola"]];
-export function Wardrobe({ account }: { account?: Account }) {
-  const [busy, run] = useTask();
-  const [hat, setHat] = useState("");
-  const [slim, setSlim] = useState(false);
-  const png = () => open({ filters: [{ name: "PNG", extensions: ["png"] }] });
-  return (
-    <section className="page"><h1>Szafka</h1>
-      {!account && <p className="warn">Zaloguj się, aby zmieniać wygląd.</p>}
-      <div className="line"><div><b>Skin</b><small>Zmienia skin na koncie Minecraft, więc zobaczą go wszyscy gracze. PNG 64×64.</small></div>
-        <label className="check"><input type="checkbox" checked={slim} onChange={() => setSlim(!slim)} />Wąskie ręce</label>
-        <button disabled={busy || !account} onClick={() => run(async () => { const f = await png(); if (f) await call("upload_skin", { file: f, slim }); })}>Wybierz skin</button></div>
-      <div className="line"><div><b>Peleryna</b><small>Widzą ją osoby z modem Lisek HUD. PNG 64×32 lub większy w tych samych proporcjach.</small></div>
-        <button disabled={busy || !account} onClick={() => run(() => call("upload_cape", { file: null }), "Peleryna zdjęta")}>Zdejmij</button>
-        <button disabled={busy || !account} onClick={() => run(async () => { const f = await png(); if (f) await call("upload_cape", { file: f }); })}>Wybierz pelerynę</button></div>
-      <div className="line"><div><b>Dodatek na głowę</b><small>Widzą go osoby z modem Lisek HUD.</small></div>
-        <div className="chips">{HATS.map(([k, n]) => <button key={k} aria-pressed={hat === k} disabled={busy || !account} onClick={() => run(() => call("social_call", { method: "PUT", path: "/hat", body: { hat: k } }), "Zapisano").then((ok) => ok && setHat(k))}>{n}</button>)}</div></div>
-    </section>
-  );
-}
-
-export function SettingsPage({ settings, accounts, save, reloadAccounts, login, version, update, setUpdate }: { version: string; update: AppUpdate | null; setUpdate: (u: AppUpdate | null) => void; settings: Settings; accounts: Account[]; save: (s: Settings) => Promise<unknown>; reloadAccounts: () => void; login: () => void }) {
-  const [v, setV] = useState(settings);
-  const toast = useToast();
-  const [busy, run] = useTask();
-  const now = (x: Partial<Settings>) => { const n = { ...v, ...x }; setV(n); void run(() => save(n)); };
-  const lazy = (k: "jvm_args" | "ms_client_id" | "curseforge_key" | "social_url", type = "text") => <input type={type} spellCheck={false} autoComplete="off" value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} onBlur={() => v[k] !== settings[k] && now({})} />;
-  return (
-    <section className="page form"><h1>Ustawienia</h1>
-      <h3>Wygląd</h3>
-      <div className="chips">{([["system", "Jak system"], ["light", "Jasny"], ["dark", "Ciemny"]] as const).map(([k, n]) => <button key={k} aria-pressed={v.theme === k} onClick={() => now({ theme: k })}>{n}</button>)}</div>
-      <h3>Konta</h3>
-      <ul className="rows">{accounts.map((a) => <li key={a.uuid}><div><b>{a.name}</b><small>{a.active ? "Aktywne" : "Nieaktywne"}</small></div>{!a.active && <button onClick={() => run(() => call("select_account", { uuid: a.uuid })).then(reloadAccounts)}>Używaj</button>}<button onClick={() => run(() => call("remove_account", { uuid: a.uuid }), "Wylogowano").then(reloadAccounts)}>Wyloguj</button></li>)}</ul>
-      <div><button disabled={busy} onClick={login}>Dodaj konto Microsoft</button></div>
-      <Field label="Id aplikacji Microsoft" hint="Potrzebny do logowania. Jak go uzyskać, opisuje docs/KONFIGURACJA.md.">{lazy("ms_client_id")}</Field>
-      <h3>Gra</h3>
-      <Memory value={v.memory_mb} fallback={v.memory_mb} onChange={(m) => m && now({ memory_mb: m })} />
-      <Field label="Argumenty JVM">{lazy("jvm_args")}</Field>
-      <div className="line"><div><b>Lisek HUD</b><small>Dodaje mod HUD do profili Fabric w obsługiwanej wersji gry. W grze otwiera go prawy Shift.</small></div><Switch label="Lisek HUD" on={v.install_hud} onChange={(x) => now({ install_hud: x })} /></div>
-      <div className="line"><div><b>Ukryj launcher podczas gry</b><small>Okno wróci po zamknięciu gry.</small></div><Switch label="Ukryj launcher" on={v.hide_on_launch} onChange={(x) => now({ hide_on_launch: x })} /></div>
-      <h3>Społeczność</h3>
-      <Field label="Adres serwera społeczności" hint="Własny serwer uruchomisz z folderu server.">{lazy("social_url")}</Field>
-      <div className="line"><div><b>Udostępniaj pozycję znajomym</b><small>Znajomi na tym samym serwerze zobaczą twój nick i odległość przez ściany, a ty ich. Niektóre serwery tego zabraniają. Działa od następnego startu gry.</small></div><Switch label="Udostępniaj pozycję" on={v.share_position} onChange={(x) => now({ share_position: x })} /></div>
-      <div className="line"><div><b>Pozwól znajomym dołączać</b><small>Znajomi zobaczą adres serwera, na którym grasz, i dołączą jednym kliknięciem. Działa od następnego startu gry.</small></div><Switch label="Pozwól znajomym dołączać" on={v.share_server} onChange={(x) => now({ share_server: x })} /></div>
-      <h3>CurseForge</h3>
-      <Field label="Klucz API" hint="Bezpłatny klucz z console.curseforge.com. Modrinth działa bez klucza.">{lazy("curseforge_key", "password")}</Field>
-      <h3>Launcher</h3>
-      <div className="line"><div><b>Wersja {version}</b><small>{update ? `Dostępna jest wersja ${update.version}.` : "Launcher sprawdza aktualizacje przy starcie."}</small></div>
-        <button disabled={busy} onClick={() => run(async () => { const u = await call<AppUpdate | null>("check_update"); setUpdate(u); if (!u) toast("Masz najnowszą wersję"); })}>Sprawdź aktualizacje</button></div>
-      <p><small>Nieoficjalny produkt, niezatwierdzony przez Mojang ani Microsoft i z nimi niepowiązany. NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.</small></p>
     </section>
   );
 }

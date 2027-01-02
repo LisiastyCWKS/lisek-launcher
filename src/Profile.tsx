@@ -5,6 +5,7 @@ import { type Backup, call, type Diagnosis, type Instance, type Item, type Kind,
 import { Bisect } from "./Bisect";
 import { PlayButton, usePlay } from "./Play";
 import { Scene } from "./Scene";
+import { Shots } from "./Shots";
 import { Confirm, Empty, Field, Icon, Modal, Switch, Tabs, useLoad, useTask, useToast } from "./ui";
 
 export interface LogLine { level: string; line: string }
@@ -17,16 +18,17 @@ interface Props {
   /** Serwer, z którym połączyć grę zaraz po otwarciu profilu. */
   join: string; joined: () => void;
 }
-type Tab = "content" | "worlds" | "logs" | "settings";
+type Tab = "overview" | Exclude<Kind, "modpack"> | "worlds" | "shots" | "logs" | "settings";
 
 export function Profile(p: Props) {
   const { inst } = p;
-  const [tab, setTab] = useState<Tab>("content");
+  const [tab, setTab] = useState<Tab>("overview");
   const [menu, setMenu] = useState(false);
   const [dialog, setDialog] = useState<"" | "share" | "sync" | "bisect" | "delete">("");
   const [changed, setChanged] = useState(0);
   const menuRef = useRef<HTMLDivElement>(null);
-  useEffect(() => setTab("content"), [inst.id]);
+  useEffect(() => setTab("overview"), [inst.id]);
+  const kinds: Exclude<Kind, "modpack">[] = inst.loader === "vanilla" ? ["resourcepack", "datapack"] : ["mod", "resourcepack", "shader", "datapack"];
   useEffect(() => {
     if (!menu) return;
     const f = (e: Event) => { if (!(e instanceof KeyboardEvent) ? !menuRef.current?.contains(e.target as Node) : e.key === "Escape") setMenu(false); };
@@ -42,8 +44,8 @@ export function Profile(p: Props) {
 
   return (
     <section className="profile">
-      <div className="hero"><Scene seed={inst.id} night={p.night} cols={150} rows={26} /></div>
       <div className="title">
+        <Scene seed={inst.id} night={p.night} cols={40} rows={32} className="cover" />
         <div>
           <h1>{inst.name}</h1>
           <p>Minecraft {inst.mc}, {loaderName[inst.loader]}{inst.loader_version && ` ${inst.loader_version}`}, {played(inst.play_seconds)}</p>
@@ -65,14 +67,16 @@ export function Profile(p: Props) {
       </div>
       {preparing && <div className="bar" role="progressbar" aria-valuenow={pct}><i style={{ width: `${pct}%` }} /><span>{p.progress?.stage ?? "Przygotowanie"}</span></div>}
       {p.crash && <Report d={p.crash} title="Gra została przerwana" onClose={p.clearCrash} onLogs={() => setTab("logs")} onBisect={inst.loader !== "vanilla" ? bisect : undefined} />}
-      <Tabs value={tab} onChange={setTab} items={[["content", "Zawartość"], ["worlds", "Światy"], ["logs", "Logi"], ["settings", "Ustawienia"]]} />
-      {tab === "content" && <Content key={`${inst.id}${changed}`} inst={inst} browse={p.browse} />}
+      <Tabs value={tab} onChange={setTab} items={[["overview", "Przegląd"], ...kinds.map((k) => [k, kindName[k]] as [Tab, string]), ["worlds", "Światy"], ["shots", "Zrzuty"], ["logs", "Logi"], ["settings", "Ustawienia"]]} />
+      {tab === "overview" && <Overview key={`${inst.id}${changed}`} inst={inst} kinds={kinds} go={setTab} />}
+      {kinds.some((k) => k === tab) && <Content key={`${inst.id}${changed}${tab}`} inst={inst} kind={tab as Kind} browse={p.browse} />}
+      {tab === "shots" && <Shots key={inst.id} id={inst.id} />}
       {tab === "worlds" && <Worlds key={inst.id} inst={inst} reload={p.reload} running={p.running} />}
       {tab === "logs" && <Logs key={inst.id} id={inst.id} live={p.logs} running={p.running} />}
       {tab === "settings" && <Options key={inst.id} inst={inst} settings={p.settings} reload={p.reload} />}
       {dialog === "share" && <Share inst={inst} onClose={() => setDialog("")} social={!!p.settings.social_url} />}
       {dialog === "sync" && <Sync inst={inst} all={p.all} onClose={() => setDialog("")} />}
-      {dialog === "bisect" && <Bisect inst={inst} onClose={() => setDialog("")} onDone={() => { setChanged(changed + 1); p.clearCrash(); }} />}
+      {dialog === "bisect" && <Bisect inst={inst} onClose={() => setDialog("")} onDone={() => { setChanged(changed + 1); p.clearCrash(); setTab("mod"); }} />}
       {dialog === "delete" && <Confirm title="Usunąć profil?" text={`„${inst.name}” zniknie razem ze światami i modami. Kopie zapasowe światów zostaną w folderze launchera.`} action="Usuń profil"
         onYes={() => run(() => call("delete_instance", { id: inst.id }), "Profil usunięty").then((ok) => ok && p.removed())} onClose={() => setDialog("")} />}
     </section>
@@ -90,9 +94,27 @@ function Report({ d, title, onClose, onLogs, onBisect }: { d: Diagnosis; title?:
   );
 }
 
-function Content({ inst, browse }: { inst: Instance; browse: (k: Kind) => void }) {
-  const kinds: Kind[] = inst.loader === "vanilla" ? ["resourcepack", "datapack"] : ["mod", "resourcepack", "shader", "datapack"];
-  const [kind, setKind] = useState<Kind>(kinds[0]);
+function Overview({ inst, kinds, go }: { inst: Instance; kinds: Kind[]; go: (t: Tab) => void }) {
+  const items = useLoad<Item[]>(() => call("content", { id: inst.id }), [inst.id], []);
+  const worlds = useLoad<World[]>(() => call("worlds", { id: inst.id }), [inst.id], []);
+  const shots = useLoad<{ name: string }[]>(() => call("screenshots", { id: inst.id }), [inst.id], []);
+  const tiles: [Tab, string, number][] = [...kinds.map((k) => [k as Tab, kindName[k], items.data.filter((i) => i.kind === k && i.enabled).length] as [Tab, string, number]), ["worlds", "Światy", worlds.data.length], ["shots", "Zrzuty", shots.data.length]];
+  const last = [...worlds.data].sort((a, b) => b.modified - a.modified)[0];
+  return (
+    <>
+      <div className="tiles">{tiles.map(([t, n, c]) => <button key={t} onClick={() => go(t)}><b>{c}</b><span>{n}</span></button>)}</div>
+      <dl className="sum">
+        <div><dt>Ostatnia gra</dt><dd>{inst.last_played ? when(inst.last_played) : "Jeszcze nie"}</dd></div>
+        <div><dt>Czas gry</dt><dd>{inst.play_seconds < 60 ? "Brak" : played(inst.play_seconds).replace(" gry", "")}</dd></div>
+        {last && <div><dt>Ostatni świat</dt><dd>{last.folder}</dd></div>}
+        <div><dt>Kopia przed startem</dt><dd>{inst.backup_on_launch ? "Włączona" : "Wyłączona"}</dd></div>
+        <div><dt>Utworzono</dt><dd>{when(inst.created)}</dd></div>
+      </dl>
+    </>
+  );
+}
+
+function Content({ inst, kind, browse }: { inst: Instance; kind: Kind; browse: (k: Kind) => void }) {
   const list = useLoad<Item[]>(() => call("content", { id: inst.id }), [inst.id], []);
   const [updates, setUpdates] = useState<Update[] | null>(null);
   const [busy, run] = useTask();
@@ -119,7 +141,6 @@ function Content({ inst, browse }: { inst: Instance; browse: (k: Kind) => void }
   return (
     <>
       <div className="toolbar">
-        <div className="chips">{kinds.map((k) => <button key={k} aria-pressed={k === kind} onClick={() => setKind(k)}>{kindName[k]} <span>{list.data.filter((i) => i.kind === k).length}</span></button>)}</div>
         <input type="search" placeholder="Szukaj w profilu" aria-label="Szukaj w profilu" value={filter} onChange={(e) => setFilter(e.target.value)} />
         <button disabled={busy} onClick={updates?.length ? () => apply(updates) : check}><RefreshCw size={16} className={busy ? "spin" : ""} /> {updates?.length ? `Aktualizuj wszystko (${updates.length})` : "Sprawdź aktualizacje"}</button>
         {kind !== "datapack" && <button disabled={busy} onClick={addFile}>Dodaj plik</button>}

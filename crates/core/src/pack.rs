@@ -78,13 +78,21 @@ impl Core {
         r
     }
 
+    /// Oznaczamy pochodzenie, żeby launcher pokazał profil wśród modpacków.
+    async fn create_pack_instance(&self, name: &str, mc: &str, loader: Loader, version: Option<String>) -> Result<instance::Instance> {
+        let mut i = self.create_instance(name, mc, loader, version).await?;
+        i.source = Some("modpack".into());
+        self.save_instance(&i)?;
+        Ok(i)
+    }
+
     async fn install_mrpack(&self, f: &Path, ix: MrIndex) -> Result<Installed> {
         let mc = ix.dependencies.get("minecraft").ok_or_else(|| anyhow!("Modpack bez wersji gry"))?;
         let (loader, lv) = [("fabric-loader", Loader::Fabric), ("quilt-loader", Loader::Quilt), ("forge", Loader::Forge), ("neoforge", Loader::Neoforge)]
             .iter()
             .find_map(|(k, l)| ix.dependencies.get(*k).map(|v| (*l, Some(v.clone()))))
             .unwrap_or((Loader::Vanilla, None));
-        let inst = self.create_instance(&ix.name, mc, loader, lv).await?;
+        let inst = self.create_pack_instance(&ix.name, mc, loader, lv).await?;
         let r = async {
             let game = self.game_dir(&inst.id)?;
             let mut list = vec![];
@@ -133,7 +141,7 @@ impl Core {
         let mc = m["minecraft"]["version"].as_str().ok_or_else(|| anyhow!("Modpack bez wersji gry"))?;
         let ml = m["minecraft"]["modLoaders"].as_array().into_iter().flatten().find(|l| l["primary"] != false).and_then(|l| l["id"].as_str()).unwrap_or("");
         let (loader, lv) = import::parse_loader(ml, mc);
-        let inst = self.create_instance(m["name"].as_str().unwrap_or("Modpack"), mc, loader, lv).await?;
+        let inst = self.create_pack_instance(m["name"].as_str().unwrap_or("Modpack"), mc, loader, lv).await?;
         let mut manual = vec![];
         let r = async {
             let ids: Vec<String> = m["files"].as_array().into_iter().flatten().map(|x| x["fileID"].to_string()).collect();

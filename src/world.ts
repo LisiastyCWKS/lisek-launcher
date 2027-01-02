@@ -66,7 +66,7 @@ export class World {
     this.sun.shadow.bias = -0.0015;
     this.sun.shadow.normalBias = 0.03;
     this.fill.position.set(2, 2.5, 9);
-    this.lamp.position.set(-1.5, 0.8, 1.1);
+    this.lamp.position.set(1.5, 0.8, 1.1);
     this.scene.add(this.sun, this.fill, this.sky, this.lamp, this.clouds);
     const on = <K extends keyof WindowEventMap>(k: K, f: (e: WindowEventMap[K]) => void) => { addEventListener(k, f); this.off.push(() => removeEventListener(k, f)); };
     on("pointermove", (e) => { this.pointer = { x: e.clientX, y: e.clientY, seen: true }; this.wake(); });
@@ -90,12 +90,12 @@ export class World {
     this.size = { w, h };
     this.renderer.setSize(w, h, false);
     const narrow = w < 820;
-    // Postać stoi w lewej części, a miejsce po prawej zostaje na przycisk.
-    const cx = narrow ? 0.3 : 0.35;
+    // Postać stoi po prawej, a miejsce po lewej zostaje na tytuł i przycisk. Dół zajmują karty.
+    const cx = narrow ? 0.72 : 0.68;
     this.camera.aspect = w / h;
     this.camera.position.set(0, 1.75, 7.6);
     this.camera.lookAt(0, 0.98, 0);
-    this.camera.setViewOffset(w, h, (0.5 - cx) * w, 0, w, h);
+    this.camera.setViewOffset(w, h, (0.5 - cx) * w, h * 0.1, w, h);
     this.camera.updateProjectionMatrix();
     this.draw(0);
     this.wake();
@@ -141,8 +141,8 @@ export class World {
       const d = Math.max(0, Math.hypot(x, z * 0.8) - 3.6);
       const back = clamp(-z / 12, 0, 1);
       const y = Math.max(-1, Math.round(Math.min(d / 7, 1) * (Math.sin(x / 3.1 + p[0]) + Math.sin(z / 2.7 + p[1]) + Math.sin((x + z) / 5 + p[2])) * 0.7 + back * 0.5));
-      // Za napisami po prawej teren jest niski, żeby dało się je przeczytać.
-      return x > 0 && z < -1 ? Math.min(y, 0) : y;
+      // Za napisami po lewej teren jest niski, żeby dało się je przeczytać.
+      return x < 0 && z < -1 ? Math.min(y, 0) : y;
     };
     for (let z = BACK; z <= FRONT; z++) for (let x = -W; x <= W; x++) {
       const y = height(x, z), delay = Math.hypot(x, z) * 0.035 + r() * 0.08;
@@ -153,7 +153,7 @@ export class World {
     const spots: [number, number][] = [];
     for (let i = 0; i < 260 && spots.length < 17; i++) {
       const x = Math.round((r() * 2 - 1) * (W - 2)), z = Math.round(BACK + 2 + r() * (-BACK - 1));
-      if (Math.hypot(x, z) < 3.6 || (x > -3 && x < 11) || spots.some(([a, c]) => Math.hypot(a - x, c - z) < 3)) continue;
+      if (Math.hypot(x, z) < 3.6 || (x < 3 && x > -11) || spots.some(([a, c]) => Math.hypot(a - x, c - z) < 3)) continue;
       spots.push([x, z]);
     }
     const block = (x: number, y: number, z: number, c: string, d: number, s = 1) => wood.push({ x, y: y + s / 2, z, sx: s, sy: s, sz: s, color: tint(c, 0.16), delay: d });
@@ -166,7 +166,7 @@ export class World {
     }
     for (let i = 0; i < 130; i++) {
       const x = Math.round((r() * 2 - 1) * W), z = Math.round(BACK + r() * 21), q = Math.hypot(x, z);
-      if (q < 1.6 || z > 3 || (x > 0 && z < -2)) continue;
+      if (q < 1.6 || z > 3 || (x < 0 && z < -2)) continue;
       const s = 0.1 + r() * 0.12, y = height(x, z);
       const c = biome === 1 ? "#a98a4c" : biome === 2 ? "#c7d3dd" : r() < 0.3 ? ["#f5d44f", "#e8e8f4", "#e0719a"][Math.floor(r() * 3)] : b[6];
       wood.push({ x: x + r() * 0.7 - 0.35, y: y + s, z: z + r() * 0.7 - 0.35, sx: s, sy: s * 2, sz: s, color: new Color(c), delay: q * 0.035 + 0.35 });
@@ -189,11 +189,11 @@ export class World {
     const lantern = new Group();
     const lit = (c: string, w: number, hh: number, y: number, glow: boolean) => { const m = new Mesh(new BoxGeometry(w, hh, w), glow ? new MeshBasicMaterial({ color: c }) : new MeshLambertMaterial({ color: c })); m.position.y = y; m.castShadow = !glow; lantern.add(m); };
     lit("#3c4354", 0.36, 0.07, 0.035, false); lit(night ? "#ffd486" : "#e9dcb8", 0.27, 0.32, 0.23, true); lit("#3c4354", 0.36, 0.07, 0.42, false); lit("#3c4354", 0.16, 0.1, 0.5, false);
-    lantern.position.set(-1.5, 0, 0.55);
+    lantern.position.set(1.5, 0, 0.55);
     land.add(lantern);
 
     const disc = new Mesh(new PlaneGeometry(3, 3), new MeshBasicMaterial({ color: night ? "#e8edf5" : "#fff6d6", fog: false }));
-    disc.position.set(13, 11.5, -38);
+    disc.position.set(-3, 12.5, -38);
     land.add(disc);
     if (night) {
       const n = 150, stars = new InstancedMesh(new PlaneGeometry(0.13, 0.13), new MeshBasicMaterial({ fog: false, transparent: true, opacity: 0.75 }), n), m = new Matrix4();

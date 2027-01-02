@@ -10,11 +10,11 @@ Formularz: <https://aka.ms/mce-reviewappid>. Wnioski są przeglądane co tydzie�
 | 4. Application Name | `Lisek Launcher` |
 | 5. Application ID | „Application (client) ID” z Entra |
 | 6. Tenant ID | „Directory (tenant) ID” z Entra |
-| 7. Website | `https://github.com/LisiastyCWKS/lisek-launcher-releases` |
+| 7. Website | `https://lisiastycwks.github.io/lisek-launcher-releases/` |
 
 ## 8. Justification
 
-> Lisek Launcher is a free desktop launcher for Minecraft: Java Edition on Windows, macOS and Linux. It helps players manage separate profiles with mod loaders and mods from Modrinth and CurseForge.
+> Lisek Launcher is a free desktop launcher for Minecraft: Java Edition on Windows and Linux. It helps players manage separate profiles with mod loaders and mods from Modrinth and CurseForge.
 >
 > We need access to the Minecraft Services API to sign players in with their own Microsoft account (authorization code flow with PKCE in the system browser), to read their Java Edition profile, and to change their skin when they ask for it. Release builds do not start the game until the player has signed in and the API has returned a Java Edition profile for that account. There is no option to enter a custom username or to bypass authentication.
 >

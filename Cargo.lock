@@ -2366,7 +2366,7 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "lisek-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -2398,7 +2398,7 @@ dependencies = [
 
 [[package]]
 name = "lisek-launcher"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "lisek-core",
@@ -2417,7 +2417,7 @@ dependencies = [
 
 [[package]]
 name = "lisek-server"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "axum",

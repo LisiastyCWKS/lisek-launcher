@@ -52,6 +52,7 @@ cmd!(search(query: Search) -> (Vec<Hit>, u64) = |c| c.search(&query).await);
 cmd!(project(provider: Provider, project: String) -> Project = |c| c.project(provider, &project).await);
 cmd!(screenshots(id: String) -> Vec<shots::Shot> = |c| c.screenshots(&id));
 cmd!(screenshot(id: String, name: String) -> String = |c| c.screenshot(&id, &name));
+cmd!(textures() -> std::collections::BTreeMap<String, String> = |c| c.textures().await);
 cmd!(delete_screenshot(id: String, name: String) -> () = |c| c.delete_screenshot(&id, &name));
 cmd!(releases(provider: Provider, kind: Kind, project: String, mc: Option<String>, loader: Option<Loader>) -> Vec<Release> = |c| c.releases(provider, kind, &project, mc.as_deref(), loader).await);
 cmd!(install_content(id: String, provider: Provider, kind: Kind, project: String, version: Option<String>, world: Option<String>) -> Vec<String> = |c| c.install_content(&id, provider, kind, &project, version.as_deref(), world.as_deref()).await);
@@ -225,7 +226,7 @@ fn main() {
             presets, toggle_content, remove_content, add_local, updates, apply_update, install_modpack, install_pack_file, export_pack, share_code,
             import_code, publish_pack, detect_imports, scan_import, import_instance, sync_instances, worlds, backups, backup_world, restore_backup,
             delete_backup, log_files, read_log, social_connect, social_disconnect, social_online, social_send, social_call, upload_cape, upload_skin,
-            open_folder, open_page, open_link, project, screenshots, screenshot, delete_screenshot, check_update, install_update,
+            open_folder, open_page, open_link, project, screenshots, screenshot, delete_screenshot, textures, check_update, install_update,
             player_skin, official_available, launch_official, demo_allowed, bisect_view, bisect_start, bisect_run, bisect_answer, bisect_end
         ])
         .run(tauri::generate_context!())

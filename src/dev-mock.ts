@@ -43,6 +43,8 @@ export function mock(cmd: string, a: Record<string, any>): unknown {
     case "project": return { title: a.project, description: "", body: "# Opis\n\n**Pogrubienie**, [odnośnik](https://example.com) i lista:\n\n- pierwsza\n- druga\n\n<img src=x onerror=alert(1)><script>window.zle=1</script><a href=\"javascript:alert(1)\">zły</a>\n\n| A | B |\n|---|---|\n| 1 | 2 |", icon: null, downloads: 81234567, updated: "2026-12-08T17:00:48Z", license: "MIT", gallery: [[shot("a"), "Widok"], [shot("b"), ""]], links: [["Kod źródłowy", "https://github.com/x/y"]] };
     case "releases": return ["0.9.2", "0.9.1", "0.9.0-beta"].map((n) => ({ id: n, name: `Wersja ${n}`, number: n, date: "2026-12-08T17:00:48Z", channel: n.includes("beta") ? "beta" : "release", size: 1.4e6 }));
     case "screenshots": return [1, 2, 3, 4, 5].map((n) => ({ name: `2026-12-3${n % 2}_10.0${n}.00.png`, size: 9e5 * n, modified: 1.7984e9 - n * 9000 }));
+    // Do podglądu w przeglądarce można je wkleić do localStorage.
+    case "textures": return JSON.parse(localStorage.getItem("tekstury") ?? "{}");
     case "screenshot": return shot(a.name);
     case "worlds": return [{ folder: "Nowy świat", size: 2.4e8, modified: 1.7984e9 }];
     case "backups": return [{ file: "Nowy świat__20261230-101500-ab12.zip", world: "Nowy świat", size: 1.1e8, created: 1.7984e9 }];

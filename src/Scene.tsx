@@ -1,11 +1,18 @@
-import { memo, useEffect, useRef } from "react";
+import { memo, useLayoutEffect, useRef } from "react";
 import { BIOMES, hash, rng } from "./biomes";
+import { photo, takePhoto } from "./photos";
 
-/** Krajobraz z klocków, zawsze taki sam dla danego profilu. Noc w ciemnym motywie. */
+/** Widok świata profilu, zawsze taki sam. Zanim będzie gotowe zdjęcie, widać rysowany krajobraz. */
 export const Scene = memo(function Scene({ seed, night, cols = 96, rows = 22, className, moonless }: { moonless?: boolean; seed: string; night: boolean; cols?: number; rows?: number; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const c = ref.current!, g = c.getContext("2d")!;
+  useLayoutEffect(() => {
+    const c = ref.current!, g = c.getContext("2d")!, w = Math.round(cols * 8.8), hh = Math.round(rows * 8.8);
+    let live = true;
+    const show = (p: HTMLCanvasElement) => { c.width = w; c.height = hh; c.classList.add("photo"); g.drawImage(p, 0, 0); };
+    const had = photo(seed, night, w, hh);
+    if (had) return show(had);
+    void takePhoto(seed, night, w, hh).then((p) => live && p && show(p));
+    c.classList.remove("photo");
     c.width = cols;
     c.height = rows;
     const h = hash(seed), r = rng(h), b = BIOMES[h % BIOMES.length];
@@ -34,6 +41,7 @@ export const Scene = memo(function Scene({ seed, night, cols = 96, rows = 22, cl
       if (b[5] !== b[6]) px(x, y - t - 3, b[6]);
     }
     if (night) px(0, 0, "#0b142b66", cols, rows);
+    return () => { live = false; };
   }, [seed, night, cols, rows, moonless]);
   return <canvas ref={ref} className={"scene " + (className ?? "")} aria-hidden />;
 });

@@ -194,12 +194,16 @@ main.full { grid-row: 1 / -1; grid-column: 1; overflow: hidden; }
 #root:has(.home) .nav { --soft: #26394b; }
 :root[data-theme="dark"] #root:has(.home) .nav { --soft: #c9d5e6; }
 .home > .scene, .world { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scene.photo { image-rendering: auto; }
 .home > .scene { object-fit: cover; object-position: bottom; }
-.world { opacity: 0; transition: opacity 0.5s; }
+.world { opacity: 0; transition: opacity 0.5s; cursor: grab; touch-action: none; }
+.world:active { cursor: grabbing; }
+.controls { position: absolute; left: 46px; top: 78px; display: flex; flex-wrap: wrap; gap: 6px 16px; max-width: 46%; font-size: 13.5px; font-weight: 550; color: var(--soft); pointer-events: none; }
+kbd { display: inline-block; margin-right: 3px; padding: 1px 6px; border-radius: 4px; border-bottom: 2px solid #0006; background: color-mix(in srgb, var(--panel) 80%, transparent); color: var(--ink); font-family: "Onest Variable", system-ui, sans-serif; font-size: 12px; font-weight: 600; line-height: 1.5; }
 .ready .world { opacity: 1; }
 .flat .world { display: none; }
-.veil { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, #eaf3fbd9, #eaf3fb80 34%, transparent 58%); }
-:root[data-theme="dark"] .veil { background: linear-gradient(90deg, #0a101be0, #0a101b85 36%, transparent 62%), linear-gradient(transparent 62%, #0a101ba6); }
+.veil { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#eaf3fbe6, #eaf3fb8c 50px, transparent 110px), linear-gradient(90deg, #eaf3fbd9, #eaf3fb80 34%, transparent 58%); }
+:root[data-theme="dark"] .veil { background: linear-gradient(#0a101bcc, #0a101b66 50px, transparent 110px), linear-gradient(90deg, #0a101bc4, #0a101b66 36%, transparent 60%), linear-gradient(transparent 68%, #0a101b80); }
 .nametag { position: absolute; left: 0; top: 0; min-height: 30px; padding: 0 10px; border: 0; border-radius: 2px; background: #0b142b8c; color: #fff; font-weight: 600; gap: 8px; will-change: translate; }
 .nametag:hover:not(:disabled) { background: #0b142bcc; }
 .nametag:disabled { opacity: 1; }

@@ -1,77 +1,69 @@
-import { BoxGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PointLight, Quaternion, Scene, Vector3, WebGLRenderer } from "three";
-import { BIOMES, hash, rng } from "./biomes";
+import { DoubleSide, InstancedMesh, MathUtils, Matrix4, MeshBasicMaterial, MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, Vector3, WebGLRenderer } from "three";
+import { BIOMES } from "./biomes";
 import { type Body, buildBody } from "./skin";
+import { buildTerrain, SUN, type Terrain } from "./terrain";
+import type { Textures } from "./textures";
 
-const W = 20, FRONT = 6, BACK = -17;
-const damp = MathUtils.damp, clamp = MathUtils.clamp;
+const damp = MathUtils.damp, clamp = MathUtils.clamp, PI = Math.PI;
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const easeOut = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
-
-/** Piksele na klockach, rysowane u nas: launcher nie używa grafik z gry. */
-function grain(r: () => number) {
-  const c = document.createElement("canvas");
-  c.width = c.height = 16;
-  const g = c.getContext("2d")!;
-  for (let i = 0; i < 256; i++) {
-    const v = 218 + Math.floor(r() * 5) * 9;
-    g.fillStyle = `rgb(${v},${v},${v})`;
-    g.fillRect(i % 16, i >> 4, 1, 1);
-  }
-  const t = new CanvasTexture(c);
-  t.magFilter = t.minFilter = NearestFilter;
-  t.generateMipmaps = false;
-  return t;
-}
-
-interface Piece { x: number; y: number; z: number; sx: number; sy: number; sz: number; color: Color; delay: number }
+const SCALE = 0.94 / 16, WALK = 4.3, RUN = 5.6, SNEAK = 1.3, GRAVITY = 30, JUMP = 8.7, HALF = 0.3;
+/** Najkrótsza droga z kąta a do b. */
+const turn = (a: number, b: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a));
+const KEYS: Record<string, string> = { KeyW: "up", ArrowUp: "up", KeyS: "down", ArrowDown: "down", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right", Space: "jump", ShiftLeft: "sneak", ShiftRight: "sneak" };
 type Fall = "petal" | "snow" | "leaf" | "ember" | "dust" | "firefly";
 
-/** Ekran startowy: świat z klocków dla wybranego profilu i postać patrząca za kursorem. */
+/** Ekran startowy: świat z bloków wybranego profilu i postać, którą można po nim chodzić. */
 export class World {
   private renderer: WebGLRenderer;
   private scene = new Scene();
-  private camera = new PerspectiveCamera(32, 1, 0.1, 80);
-  private sun = new DirectionalLight();
-  private fill = new DirectionalLight();
-  private sky = new HemisphereLight();
-  private lamp = new PointLight("#ffb45e", 0, 9, 1.6);
+  private camera = new PerspectiveCamera(32, 1, 0.1, 700);
   private body: Body | null = null;
-  private land: Group | null = null;
-  private pieces: { mesh: InstancedMesh; list: Piece[] }[] = [];
-  private clouds = new Group();
+  private land: Terrain | null = null;
   private flakes: { mesh: InstancedMesh; kind: Fall; at: { p: Vector3; s: number; o: number }[] } | null = null;
-  private tex = grain(rng(7));
-  private born = 0;
   private frame = 0;
   private last = 0;
   private t = 0;
   private pointer = { x: 0, y: 0, seen: false };
+  private held = new Set<string>();
+  private pos = new Vector3(0.5, 0, 0.5);
+  private speed = new Vector3();
+  private grounded = true;
+  private sneaking = false;
+  private running = false;
+  private tapped = 0;
+  /** Sekundy od ostatniego ruchu. Po chwili postać znów odwraca się do gracza. */
+  private still = 99;
+  private stride = 0;
+  private pace = 0;
+  private crouch = 0;
+  private hit = 9;
   private look = { yaw: 0, pitch: 0, body: 0 };
-  private hop = 9;
+  /** Kamera: kąt wokół postaci (0 = przed nią), pochylenie, przybliżenie i 0..1 między portretem a spacerem. */
+  private cam = { yaw: 0, pitch: 0.1, zoom: 1, roam: 0, far: 7.6, at: new Vector3() };
+  private drag: { x: number; y: number; moved: boolean; button: number } | null = null;
   private wave = 0;
   private work = 0;
   private size = { w: 1, h: 1 };
   private off: (() => void)[] = [];
   working = false;
 
-  constructor(private canvas: HTMLCanvasElement, private onTag: (x: number, y: number) => void) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power" });
+  constructor(private canvas: HTMLCanvasElement, private onTag: (x: number, y: number, shown: boolean) => void, private onMove: () => void) {
+    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "low-power" });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
-    this.sun.castShadow = true;
-    this.sun.position.set(-5, 8, 7);
-    this.sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(this.sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -5, near: 1, far: 26 });
-    this.sun.shadow.bias = -0.0015;
-    this.sun.shadow.normalBias = 0.03;
-    this.fill.position.set(2, 2.5, 9);
-    this.lamp.position.set(1.5, 0.8, 1.1);
-    this.scene.add(this.sun, this.fill, this.sky, this.lamp, this.clouds);
     const on = <K extends keyof WindowEventMap>(k: K, f: (e: WindowEventMap[K]) => void) => { addEventListener(k, f); this.off.push(() => removeEventListener(k, f)); };
-    on("pointermove", (e) => { this.pointer = { x: e.clientX, y: e.clientY, seen: true }; this.wake(); });
+    on("pointermove", (e) => { this.pointer = { x: e.clientX, y: e.clientY, seen: true }; this.swivel(e); this.wake(); });
     on("focus", () => this.wake());
-    on("blur", () => { this.pointer.seen = false; });
+    on("blur", () => { this.pointer.seen = false; this.held.clear(); this.drag = null; });
+    on("keydown", (e) => this.key(e));
+    on("keyup", (e) => { const k = KEYS[e.code]; if (k) this.held.delete(k); });
+    const own = <K extends keyof HTMLElementEventMap>(k: K, f: (e: HTMLElementEventMap[K]) => void) => { canvas.addEventListener(k, f); this.off.push(() => canvas.removeEventListener(k, f)); };
+    own("pointerdown", (e) => { this.drag = { x: e.clientX, y: e.clientY, moved: false, button: e.button }; canvas.setPointerCapture(e.pointerId); });
+    own("pointerup", () => { if (this.drag && !this.drag.moved && this.drag.button === 0) this.swing(); this.drag = null; });
+    own("pointercancel", () => { this.drag = null; });
+    own("contextmenu", (e) => e.preventDefault());
+    own("wheel", (e) => { this.cam.zoom = clamp(this.cam.zoom * (1 + Math.sign(e.deltaY) * 0.1), 0.55, 1.7); this.wake(); });
     const out = () => { this.pointer.seen = false; };
     document.documentElement.addEventListener("pointerleave", out);
     this.off.push(() => document.documentElement.removeEventListener("pointerleave", out));
@@ -84,19 +76,49 @@ export class World {
     this.resize();
   }
 
+  private key(e: KeyboardEvent) {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    const on = document.activeElement;
+    if (on?.closest("input, textarea, select") || document.querySelector("dialog[open]")) return;
+    if (e.code === "F5") { e.preventDefault(); this.cam.yaw += PI; this.still = Math.min(this.still, 1); this.wake(); return; }
+    const k = KEYS[e.code];
+    // Spacja na przycisku wybranym klawiaturą ma go wcisnąć, a nie skakać.
+    if (!k || (k === "jump" && on?.closest("button, a, [role=tab]"))) return;
+    if (k !== "sneak") e.preventDefault();
+    if (e.repeat) return;
+    if (k === "up") { this.running = performance.now() - this.tapped < 280; this.tapped = performance.now(); }
+    this.held.add(k);
+    this.onMove();
+    this.wake();
+  }
+
+  /** Przeciąganie myszą obraca kamerę. */
+  private swivel(e: PointerEvent) {
+    const d = this.drag;
+    if (!d) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.moved && Math.hypot(dx, dy) < 5) return;
+    d.moved = true;
+    d.x = e.clientX; d.y = e.clientY;
+    this.cam.yaw -= dx * 0.0065;
+    this.cam.pitch = clamp(this.cam.pitch + dy * 0.005, -0.25, 1.25);
+    this.still = Math.min(this.still, 1);
+    this.onMove();
+  }
+
+  /** Uderzenie ręką w powietrze. */
+  swing() {
+    if (this.hit > 0.22) this.hit = 0;
+    this.onMove();
+    this.wake();
+  }
+
   private resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h) return;
     this.size = { w, h };
     this.renderer.setSize(w, h, false);
-    const narrow = w < 820;
-    // Postać stoi po prawej, a miejsce po lewej zostaje na tytuł i przycisk. Dół zajmują karty.
-    const cx = narrow ? 0.72 : 0.68;
     this.camera.aspect = w / h;
-    this.camera.position.set(0, 1.75, 7.6);
-    this.camera.lookAt(0, 0.98, 0);
-    this.camera.setViewOffset(w, h, (0.5 - cx) * w, h * 0.1, w, h);
-    this.camera.updateProjectionMatrix();
     this.draw(0);
     this.wake();
   }
@@ -105,7 +127,7 @@ export class World {
     const first = !this.body;
     if (this.body) { this.scene.remove(this.body.root); this.body.dispose(); }
     this.body = buildBody(skin, slim);
-    this.body.root.scale.setScalar(0.94 / 16);
+    this.body.root.scale.setScalar(SCALE);
     this.scene.add(this.body.root);
     if (!first) this.greet();
     this.wake();
@@ -114,140 +136,46 @@ export class World {
   /** Podskok i machnięcie ręką. */
   greet() {
     if (calm.matches) return;
-    if (this.hop > 0.6) this.hop = 0;
+    if (this.grounded) { this.speed.y = 6; this.grounded = false; }
     this.wave = 1.7;
     this.wake();
   }
 
-  setWorld(seed: string, night: boolean, rebuild = true) {
-    const h = hash(seed), r = rng(h), biome = h % BIOMES.length, b = BIOMES[biome];
-    const horizon = new Color(night ? b[1] : b[0]);
-    if (!night) horizon.lerp(new Color("#ffffff"), 0.25);
-    this.scene.fog = new Fog(horizon, 13, 34);
-    this.sun.color.set(night ? "#93a9e0" : "#fff2d8");
-    this.sun.intensity = night ? 0.95 : 2.7;
-    this.sky.color.set(night ? "#5b6ea6" : "#dcecff");
-    this.sky.groundColor.set(night ? "#1a1c2e" : b[4]);
-    this.sky.intensity = night ? 0.95 : 1.5;
-    this.fill.color.set(night ? "#b9c6f2" : "#ffffff");
-    this.fill.intensity = night ? 1 : 0.35;
-    this.lamp.intensity = night ? 6 : 0;
-
-    if (this.land) this.clear();
-    const land = (this.land = new Group()), top: Piece[] = [], dirt: Piece[] = [], wood: Piece[] = [], far: Piece[] = [];
-    const tint = (c: string, k = 0.09) => new Color(c).multiplyScalar(1 - k / 2 + r() * k);
-    const p = [r() * 9, r() * 9, r() * 9];
-    const height = (x: number, z: number) => {
-      const d = Math.max(0, Math.hypot(x, z * 0.8) - 3.6);
-      const back = clamp(-z / 12, 0, 1);
-      const y = Math.max(-1, Math.round(Math.min(d / 7, 1) * (Math.sin(x / 3.1 + p[0]) + Math.sin(z / 2.7 + p[1]) + Math.sin((x + z) / 5 + p[2])) * 0.7 + back * 0.5));
-      // Za napisami po lewej teren jest niski, żeby dało się je przeczytać.
-      return x < 0 && z < -1 ? Math.min(y, 0) : y;
-    };
-    for (let z = BACK; z <= FRONT; z++) for (let x = -W; x <= W; x++) {
-      const y = height(x, z), delay = Math.hypot(x, z) * 0.035 + r() * 0.08;
-      top.push({ x, y: y - 0.14, z, sx: 1, sy: 0.28, sz: 1, color: tint(b[3]), delay });
-      dirt.push({ x, y: y - 1.78, z, sx: 1, sy: 3, sz: 1, color: tint(b[4]), delay });
+  setWorld(seed: string, night: boolean, tex: Textures, fresh = true) {
+    this.clear();
+    const land = (this.land = buildTerrain(seed, night, tex)), b = BIOMES[land.biome];
+    this.scene.fog = land.fog;
+    this.scene.add(land.group);
+    const { sun } = land;
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 80 });
+    sun.shadow.bias = -0.0008;
+    sun.shadow.normalBias = 0.04;
+    if (fresh) {
+      this.pos.set(0.5, land.ground(0, 0), 0.5);
+      this.speed.set(0, 0, 0);
+      this.still = 99;
+      this.look = { yaw: 0, pitch: 0, body: 0 };
+      this.cam = { ...this.cam, yaw: 0, pitch: 0.1, roam: 0 };
+      this.cam.at.copy(this.pos);
+      land.rise.value = calm.matches ? 9 : 0;
     }
-    // Drzewa omijają postać i niebo za przyciskiem.
-    const spots: [number, number][] = [];
-    for (let i = 0; i < 260 && spots.length < 17; i++) {
-      const x = Math.round((r() * 2 - 1) * (W - 2)), z = Math.round(BACK + 2 + r() * (-BACK - 1));
-      if (Math.hypot(x, z) < 3.6 || (x < 3 && x > -11) || spots.some(([a, c]) => Math.hypot(a - x, c - z) < 3)) continue;
-      spots.push([x, z]);
-    }
-    const block = (x: number, y: number, z: number, c: string, d: number, s = 1) => wood.push({ x, y: y + s / 2, z, sx: s, sy: s, sz: s, color: tint(c, 0.16), delay: d });
-    for (const [x, z] of spots) {
-      const y = height(x, z), d = Math.hypot(x, z) * 0.035 + 0.3, t = 2 + Math.floor(r() * 2);
-      if (biome === 1) { for (let i = 0; i < t; i++) block(x, y + i, z, b[6], d + i * 0.05, 0.86); continue; }
-      for (let i = 0; i < t; i++) block(x, y + i, z, b[5], d + i * 0.05, 0.9);
-      const layers = biome === 2 ? [2, 1, 1, 0] : [2, 2, 1];
-      layers.forEach((n, l) => { for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) if (n < 2 || Math.abs(i) + Math.abs(j) < 4) if (n === 0 || r() > 0.06) block(x + i, y + t + l - 0.5, z + j, b[6], d + 0.15 + l * 0.06); });
-    }
-    for (let i = 0; i < 130; i++) {
-      const x = Math.round((r() * 2 - 1) * W), z = Math.round(BACK + r() * 21), q = Math.hypot(x, z);
-      if (q < 1.6 || z > 3 || (x < 0 && z < -2)) continue;
-      const s = 0.1 + r() * 0.12, y = height(x, z);
-      const c = biome === 1 ? "#a98a4c" : biome === 2 ? "#c7d3dd" : r() < 0.3 ? ["#f5d44f", "#e8e8f4", "#e0719a"][Math.floor(r() * 3)] : b[6];
-      wood.push({ x: x + r() * 0.7 - 0.35, y: y + s, z: z + r() * 0.7 - 0.35, sx: s, sy: s * 2, sz: s, color: new Color(c), delay: q * 0.035 + 0.35 });
-    }
-    for (let x = -17; x <= 17; x++) for (let row = 0; row < 2; row++) {
-      const y = 1.6 + row * 1.1 + (Math.sin(x / 2.6 + p[0]) + Math.sin(x / 1.3 + p[1]) * 0.6) * 1.1;
-      far.push({ x: x * 2, y: Math.round(y) - 3, z: -21 - row * 4, sx: 2, sy: 8, sz: 2, color: tint(b[2], 0.05), delay: 0.25 + Math.abs(x) * 0.012 });
-    }
-    const mat = new MeshLambertMaterial({ map: this.tex }), box = new BoxGeometry(1, 1, 1);
-    this.pieces = [top, dirt, wood, far].map((list) => {
-      const mesh = new InstancedMesh(box, mat, list.length);
-      list.forEach((q, i) => mesh.setColorAt(i, q.color));
-      mesh.receiveShadow = true;
-      mesh.castShadow = list === wood;
-      mesh.frustumCulled = false;
-      land.add(mesh);
-      return { mesh, list };
-    });
-    // Latarnia: w nocy świeci na postać.
-    const lantern = new Group();
-    const lit = (c: string, w: number, hh: number, y: number, glow: boolean) => { const m = new Mesh(new BoxGeometry(w, hh, w), glow ? new MeshBasicMaterial({ color: c }) : new MeshLambertMaterial({ color: c })); m.position.y = y; m.castShadow = !glow; lantern.add(m); };
-    lit("#3c4354", 0.36, 0.07, 0.035, false); lit(night ? "#ffd486" : "#e9dcb8", 0.27, 0.32, 0.23, true); lit("#3c4354", 0.36, 0.07, 0.42, false); lit("#3c4354", 0.16, 0.1, 0.5, false);
-    lantern.position.set(1.5, 0, 0.55);
-    land.add(lantern);
-
-    const disc = new Mesh(new PlaneGeometry(3, 3), new MeshBasicMaterial({ color: night ? "#e8edf5" : "#fff6d6", fog: false }));
-    disc.position.set(-3, 12.5, -38);
-    land.add(disc);
-    if (night) {
-      const n = 150, stars = new InstancedMesh(new PlaneGeometry(0.13, 0.13), new MeshBasicMaterial({ fog: false, transparent: true, opacity: 0.75 }), n), m = new Matrix4();
-      for (let i = 0; i < n; i++) { const s = r() < 0.15 ? 1.9 : 1; stars.setMatrixAt(i, m.makeScale(s, s, 1).setPosition((r() * 2 - 1) * 34, 3 + r() * 16, -40)); }
-      stars.frustumCulled = false;
-      land.add(stars);
-    }
-    this.clouds.clear();
-    const cm = new MeshBasicMaterial({ color: night ? "#4a5a83" : "#ffffff", transparent: true, opacity: night ? 0.35 : 0.8, fog: false });
-    for (let i = 0; i < 7; i++) {
-      const c = new Group(), w = 3 + r() * 4;
-      for (const [cw, x, y] of [[w, 0, 0], [w * 0.55, w * (r() * 0.3 - 0.15), 0.5]]) { const m = new Mesh(box, cm); m.scale.set(cw, 0.5, 1.5); m.position.set(x, y, 0); c.add(m); }
-      c.position.set(-26 + i * 8 + r() * 3, 7.5 + r() * 4.5, -31);
-      this.clouds.add(c);
-    }
-
-    const kind: Fall = biome === 3 ? "petal" : biome === 2 ? "snow" : biome === 4 ? "ember" : night ? "firefly" : biome === 1 ? "dust" : "leaf";
+    const kind: Fall = land.biome === 3 ? "petal" : land.biome === 2 ? "snow" : land.biome === 4 ? "ember" : night ? "firefly" : land.biome === 1 ? "dust" : "leaf";
     const color = { petal: "#f7b3cf", snow: "#ffffff", ember: "#ff9a3d", firefly: "#e9ff8a", dust: "#f1dda8", leaf: b[6] }[kind];
-    const count = kind === "snow" ? 170 : kind === "firefly" ? 26 : kind === "petal" ? 80 : 34;
+    const count = kind === "snow" ? 260 : kind === "firefly" ? 30 : kind === "petal" ? 110 : 40;
     const s = kind === "snow" ? 0.05 : kind === "firefly" || kind === "ember" ? 0.045 : 0.085;
     const Mat = kind === "ember" || kind === "firefly" || kind === "snow" ? MeshBasicMaterial : MeshLambertMaterial;
     const mesh = new InstancedMesh(new PlaneGeometry(s, s), new Mat({ color, side: DoubleSide }), count);
     mesh.frustumCulled = false;
-    land.add(mesh);
-    this.flakes = { mesh, kind, at: Array.from({ length: count }, () => ({ p: new Vector3((r() * 2 - 1) * 8, r() * 5.5, -7 + r() * 11), s: 0.5 + r(), o: r() * 9 })) };
-    this.scene.add(land);
-    this.born = rebuild && !calm.matches ? 0 : 9;
-    this.place();
-    if (rebuild && this.body && !calm.matches) this.hop = 0;
+    this.scene.add(mesh);
+    this.flakes = { mesh, kind, at: Array.from({ length: count }, () => ({ p: new Vector3((Math.random() * 2 - 1) * 9, Math.random() * 7, (Math.random() * 2 - 1) * 9), s: 0.5 + Math.random(), o: Math.random() * 9 })) };
     this.wake();
   }
 
   private clear() {
-    const land = this.land!;
-    this.scene.remove(land);
-    land.traverse((o) => {
-      if (!(o instanceof Mesh)) return;
-      o.geometry.dispose();
-      (o.material as MeshBasicMaterial).dispose();
-      if (o instanceof InstancedMesh) o.dispose();
-    });
-  }
-
-  /** Klocki wyrastają spod ziemi, zaczynając od miejsca, w którym stoi postać. */
-  private place() {
-    const m = new Matrix4();
-    for (const { mesh, list } of this.pieces) {
-      list.forEach((q, i) => {
-        const k = clamp((this.born - q.delay) / 0.55, 0, 1);
-        m.makeScale(q.sx, q.sy, q.sz).setPosition(q.x, q.y - (1 - easeOut(k)) * 5, q.z);
-        mesh.setMatrixAt(i, m);
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-    }
+    if (this.land) { this.scene.remove(this.land.group); this.land.dispose(); this.land = null; }
+    if (this.flakes) { const { mesh } = this.flakes; this.scene.remove(mesh); mesh.geometry.dispose(); (mesh.material as MeshBasicMaterial).dispose(); mesh.dispose(); this.flakes = null; }
   }
 
   private wake() {
@@ -261,75 +189,151 @@ export class World {
     const dt = Math.min((now - this.last) / 1000, 0.05);
     this.last = now;
     this.draw(dt);
-    if (!document.hidden && (document.hasFocus() || this.pointer.seen || this.born < 2)) this.frame = requestAnimationFrame(this.tick);
+    if (!document.hidden && (document.hasFocus() || this.pointer.seen || (this.land?.rise.value ?? 9) < 2.5)) this.frame = requestAnimationFrame(this.tick);
   };
 
-  private draw(dt: number) {
-    const idle = calm.matches ? 0 : 1;
-    this.t += dt * idle;
-    if (this.born < 2) { this.born += dt; this.place(); }
-    if (this.body) this.pose(this.body, dt, idle);
-    for (const c of this.clouds.children) { c.position.x += dt * 0.16 * idle; if (c.position.x > 30) c.position.x = -30; }
-    if (this.flakes) {
-      const { mesh, kind, at } = this.flakes, m = new Matrix4(), q = new Quaternion(), axis = new Vector3(1, 0.6, 0.2).normalize(), one = new Vector3(1, 1, 1);
-      const up = kind === "ember", glow = kind === "firefly";
-      at.forEach((f, i) => {
-        if (glow) { f.p.x += Math.sin(this.t * 0.6 + f.o) * dt * 0.25 * idle; f.p.y = 0.5 + f.s * 0.8 + Math.sin(this.t * 0.8 + f.o * 3) * 0.3; }
-        else {
-          f.p.y += dt * f.s * (up ? 0.5 : kind === "snow" ? -0.7 : -0.42) * idle;
-          f.p.x += dt * (0.2 + Math.sin(this.t + f.o) * 0.3) * (kind === "dust" ? 2 : 1) * idle;
-          if (f.p.y < 0.05) f.p.y = 5.5;
-          if (f.p.y > 5.6) f.p.y = 0.05;
-          if (f.p.x > 8) f.p.x = -8;
-        }
-        q.setFromAxisAngle(axis, glow || kind === "snow" ? 0 : this.t * f.s * 1.6 + f.o);
-        const s = glow ? Math.max(0, Math.sin(this.t * 1.4 + f.o * 5)) : 1;
-        mesh.setMatrixAt(i, m.compose(f.p, q, one.setScalar(s)));
-      });
-      mesh.instanceMatrix.needsUpdate = true;
+  /** Czy postać o tej wysokości weszłaby w blok. */
+  private blocked(x: number, y: number, z: number, tall: number) {
+    for (const a of [x - HALF, x + HALF]) for (const c of [z - HALF, z + HALF]) for (let q = y + 0.001; ; q = Math.min(q + 0.9, y + tall)) { if (this.land!.solid(a, q, c)) return true; if (q >= y + tall) break; }
+    return false;
+  }
+
+  private walk(dt: number) {
+    const land = this.land!, has = (k: string) => this.held.has(k), p = this.pos, v = this.speed;
+    const f = +has("up") - +has("down"), s = +has("right") - +has("left"), moving = f !== 0 || s !== 0;
+    this.sneaking = has("sneak") || (this.sneaking && this.blocked(p.x, p.y, p.z, 1.8));
+    if (f <= 0 || this.sneaking) this.running = false;
+    const pace = this.sneaking ? SNEAK : this.running ? RUN : WALK, sin = Math.sin(this.cam.yaw), cos = Math.cos(this.cam.yaw), n = Math.hypot(f, s) || 1;
+    // Przód to kierunek, w który patrzy kamera.
+    const wx = ((-sin * f + cos * s) / n) * pace * +moving, wz = ((-cos * f - sin * s) / n) * pace * +moving, grip = this.grounded ? 14 : 4;
+    v.x = damp(v.x, wx, grip, dt);
+    v.z = damp(v.z, wz, grip, dt);
+    if (has("jump") && this.grounded) { v.y = JUMP; this.grounded = false; }
+    const tall = this.sneaking ? 1.5 : 1.8, steps = Math.max(1, Math.ceil(dt / 0.012)), d = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      for (const a of ["x", "z"] as const) {
+        const q = p[a] + v[a] * d, nx = a === "x" ? q : p.x, nz = a === "z" ? q : p.z;
+        const edge = this.sneaking && this.grounded && !this.blocked(nx, p.y - 0.2, nz, 0.1);
+        if (this.blocked(nx, p.y, nz, tall) || edge || Math.hypot(nx, nz) > land.limit) v[a] = 0; else p[a] = q;
+      }
+      v.y = Math.max(-40, v.y - GRAVITY * d);
+      const y = p.y + v.y * d;
+      if (!this.blocked(p.x, y, p.z, tall)) { p.y = y; this.grounded = false; }
+      else { if (v.y < 0) { p.y = Math.floor(y) + 1; this.grounded = true; } v.y = 0; }
     }
+    this.still = moving || has("jump") || has("sneak") || this.drag?.moved ? 0 : this.still + dt;
+  }
+
+  private draw(dt: number) {
+    const idle = calm.matches ? 0 : 1, land = this.land;
+    this.t += dt * idle;
+    if (land) {
+      if (dt) this.walk(dt);
+      if (land.rise.value < 9) land.rise.value += dt;
+      land.drift(dt * idle);
+    }
+    this.aim(dt);
+    if (this.body) this.pose(this.body, dt, idle);
+    if (land) {
+      // Cień idzie za postacią skokami o cały blok, żeby krawędzie nie migotały.
+      const x = Math.round(this.pos.x), y = Math.round(this.pos.y), z = Math.round(this.pos.z);
+      land.sun.target.position.set(x, y, z);
+      land.sun.position.set(x + SUN[0], y + SUN[1], z + SUN[2]);
+      land.dome.position.set(this.camera.position.x, 0, this.camera.position.z);
+    }
+    if (this.flakes) this.float(dt, idle);
     this.renderer.render(this.scene, this.camera);
   }
 
-  private pose(b: Body, dt: number, idle: number) {
-    const s = 0.94 / 16, r = this.canvas.getBoundingClientRect(), v = new Vector3(0, 27.5 * s, 0).project(this.camera);
-    const hx = r.left + ((v.x + 1) / 2) * this.size.w, hy = r.top + ((1 - v.y) / 2) * this.size.h, reach = this.size.h * 0.55;
-    const aim = this.pointer.seen
-      ? { yaw: Math.atan((this.pointer.x - hx) / reach) * 1.05, pitch: clamp(Math.atan((this.pointer.y - hy) / reach) * 0.85, -0.7, 0.75) }
-      : { yaw: Math.sin(this.t * 0.45) * 0.45 * idle + 0.2, pitch: Math.sin(this.t * 0.3) * 0.08 * idle };
-    this.look.yaw = damp(this.look.yaw, clamp(aim.yaw, -1.25, 1.25), 9, dt);
-    this.look.pitch = damp(this.look.pitch, aim.pitch, 9, dt);
-    this.look.body = damp(this.look.body, this.look.yaw * 0.38, 3.5, dt);
-    b.root.rotation.y = this.look.body;
-    b.head.rotation.set(this.look.pitch, this.look.yaw - this.look.body, 0, "YXZ");
+  /** Kamera z trzeciej osoby: podąża za postacią i nie wchodzi w bloki. */
+  private aim(dt: number) {
+    const { cam, size: { w, h } } = this, free = this.still < 6 ? 1 : 0;
+    cam.roam = damp(cam.roam, free, free ? 5 : 1.6, dt);
+    if (!free && !this.drag) cam.pitch = damp(cam.pitch, 0.1, 1.6, dt);
+    const lag = calm.matches ? 60 : 14;
+    cam.at.set(damp(cam.at.x, this.pos.x, lag, dt), damp(cam.at.y, this.pos.y, 9, dt), damp(cam.at.z, this.pos.z, lag, dt));
+    const eye = cam.at.clone();
+    eye.y += MathUtils.lerp(0.98, 1.3, cam.roam);
+    const c = Math.cos(cam.pitch), dir = new Vector3(Math.sin(cam.yaw) * c, Math.sin(cam.pitch), Math.cos(cam.yaw) * c), want = MathUtils.lerp(7.6, 5.4, cam.roam) * cam.zoom;
+    let far = want;
+    if (this.land) for (let q = 0.5; q < want; q += 0.15) if (this.land.solid(eye.x + dir.x * q, eye.y + dir.y * q, eye.z + dir.z * q)) { far = Math.max(0.9, q - 0.35); break; }
+    cam.far = far < cam.far ? far : damp(cam.far, far, 5, dt);
+    this.camera.position.copy(eye).addScaledVector(dir, cam.far);
+    this.camera.lookAt(eye);
+    this.camera.fov = MathUtils.lerp(32, 55, cam.roam);
+    // Postać stoi po prawej, a miejsce po lewej zostaje na tytuł i przycisk. Dół zajmują karty.
+    this.camera.setViewOffset(w, h, (0.5 - (w < 820 ? 0.72 : 0.68)) * w, h * 0.1, w, h);
+    this.camera.updateMatrixWorld();
+  }
 
-    this.hop += dt;
-    const h = this.hop < 0.55 ? Math.sin((this.hop / 0.55) * Math.PI) : 0;
-    b.root.position.y = h * 0.42;
+  private float(dt: number, idle: number) {
+    const { mesh, kind, at } = this.flakes!, m = new Matrix4(), q = new Quaternion(), axis = new Vector3(1, 0.6, 0.2).normalize(), one = new Vector3(1, 1, 1), c = this.cam.at, v = new Vector3();
+    const up = kind === "ember", glow = kind === "firefly", wrap = (x: number, n: number) => ((((x + n) % (2 * n)) + 2 * n) % (2 * n)) - n;
+    at.forEach((f, i) => {
+      if (glow) f.p.x += Math.sin(this.t * 0.6 + f.o) * dt * 0.25 * idle;
+      else { f.p.y += dt * f.s * (up ? 0.5 : kind === "snow" ? -0.9 : -0.42) * idle; f.p.x += dt * (0.2 + Math.sin(this.t + f.o) * 0.3) * (kind === "dust" ? 2 : 1) * idle; }
+      // Drobinki zostają w świecie, a te za daleko od postaci wracają z drugiej strony.
+      v.set(c.x + wrap(f.p.x - c.x, 9), glow ? c.y + 0.5 + f.s * 0.8 + Math.sin(this.t * 0.8 + f.o * 3) * 0.3 : c.y + 2.5 + wrap(f.p.y - c.y, 3.5), c.z + wrap(f.p.z - c.z, 9));
+      const near = v.distanceToSquared(this.camera.position) < 7 ? 0 : 1;
+      q.setFromAxisAngle(axis, glow || kind === "snow" ? 0 : this.t * f.s * 1.6 + f.o);
+      mesh.setMatrixAt(i, m.compose(v, q, one.setScalar(near * (glow ? Math.max(0, Math.sin(this.t * 1.4 + f.o * 5)) : 1))));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  private pose(b: Body, dt: number, idle: number) {
+    const r = this.canvas.getBoundingClientRect(), p = this.pos, L = this.look, flat = Math.hypot(this.speed.x, this.speed.z), posing = this.still > 2.5;
+    const v = new Vector3(p.x, p.y + 27.5 * SCALE, p.z).project(this.camera), hx = r.left + ((v.x + 1) / 2) * this.size.w, hy = r.top + ((1 - v.y) / 2) * this.size.h, reach = this.size.h * 0.55;
+    let face = L.body, yaw: number, pitch: number;
+    if (posing) {
+      const a = this.pointer.seen
+        ? { yaw: Math.atan((this.pointer.x - hx) / reach) * 1.05, pitch: clamp(Math.atan((this.pointer.y - hy) / reach) * 0.85, -0.7, 0.75) }
+        : { yaw: Math.sin(this.t * 0.45) * 0.45 * idle + 0.2, pitch: Math.sin(this.t * 0.3) * 0.08 * idle };
+      yaw = this.cam.yaw + clamp(a.yaw, -1.25, 1.25);
+      pitch = a.pitch;
+      face = this.cam.yaw + clamp(a.yaw, -1.25, 1.25) * 0.38;
+    } else {
+      // Podczas spaceru głowa patrzy tam, gdzie kamera, a tułów tam, gdzie idziemy.
+      yaw = this.cam.yaw + PI;
+      pitch = clamp(this.cam.pitch * 0.8 - 0.05, -0.5, 0.8);
+      if (this.held.size && flat > 0.3) { face = Math.atan2(this.speed.x, this.speed.z); if (Math.abs(turn(0, face - yaw)) > 1.7) yaw = face; }
+      else if (Math.abs(turn(0, yaw - L.body)) > 1.2) yaw = this.hit < 0.3 ? yaw : L.body;
+    }
+    L.body = damp(L.body, turn(L.body, face), posing ? 3.5 : 11, dt);
+    L.yaw = damp(L.yaw, turn(L.yaw, yaw), 10, dt);
+    L.pitch = damp(L.pitch, pitch, 9, dt);
+    b.root.rotation.y = L.body;
+    const c = (this.crouch = damp(this.crouch, this.sneaking ? 1 : 0, 18, dt));
+    this.pace = damp(this.pace, this.grounded ? Math.min(flat / WALK, 1.25) : 0.25, 12, dt);
+    this.stride += flat * dt * 2.35;
+    const air = this.grounded ? 0 : 1, swing = Math.sin(this.stride) * this.pace * (1 - c * 0.45);
+
     this.wave = Math.max(0, this.wave - dt);
+    this.hit += dt;
     this.work = damp(this.work, this.working ? 1 : 0, 8, dt);
-    const br = Math.sin(this.t * 1.9) * idle, up = Math.min(1, this.wave * 4) * Math.min(1, (1.7 - this.wave) * 6 + 0.01);
-    b.torso.rotation.x = this.work * 0.08;
-    b.armL.rotation.set(-h * 0.5 + br * 0.03, 0, 0.05 + br * 0.025 + h * 0.5);
+    const br = Math.sin(this.t * 1.9) * idle, up = Math.min(1, this.wave * 4) * Math.min(1, (1.7 - this.wave) * 6 + 0.01), k = Math.min(1, this.hit / 0.3);
+    const punch = Math.sin(Math.sqrt(k) * PI), twist = k < 1 ? Math.sin(Math.sqrt(k) * 2 * PI) * 0.22 : 0;
+    b.root.position.set(p.x, p.y - c * 1.6 * SCALE, p.z);
+    b.torso.rotation.set(c * 0.42 + this.work * 0.08, twist, 0);
+    b.head.rotation.set(L.pitch - c * 0.42, clamp(turn(0, L.yaw - L.body) - twist, -1.3, 1.3), 0, "YXZ");
     // Podczas przygotowywania gry postać kopie.
     const dig = Math.abs(Math.sin(this.t * 7)) * this.work;
-    b.armR.rotation.set(-h * 0.5 * (1 - up) - br * 0.03 - this.work * 0.7 - dig * 0.9, 0, -0.05 - br * 0.025 - h * 0.5 * (1 - up) - up * (2.55 + Math.sin(this.t * 13) * 0.28));
-    b.legR.rotation.x = h * 0.35;
-    b.legL.rotation.x = -h * 0.35;
-    b.legR.rotation.z = -0.015;
-    b.legL.rotation.z = 0.015;
+    b.armL.rotation.set(swing * 0.85 - air * 0.35 + br * 0.03, 0, 0.05 + br * 0.025 + air * 0.25);
+    b.armR.rotation.set((-swing * 0.85 - air * 0.35) * (1 - up) - br * 0.03 - this.work * 0.7 - dig * 0.9 - punch * 1.75, 0, -0.05 - br * 0.025 - air * 0.25 * (1 - up) - up * (2.55 + Math.sin(this.t * 13) * 0.28) + punch * 0.35);
+    b.legR.rotation.set(swing * 1.05 + air * 0.3, 0, -0.015);
+    b.legL.rotation.set(-swing * 1.05 - air * 0.3, 0, 0.015);
+    b.legR.position.z = b.legL.position.z = -c;
 
-    const tag = new Vector3(0, 35.5 * s + b.root.position.y, 0).project(this.camera);
-    this.onTag(((tag.x + 1) / 2) * this.size.w, ((1 - tag.y) / 2) * this.size.h);
+    const tag = new Vector3(p.x, p.y + (35.5 - c * 4) * SCALE, p.z).project(this.camera);
+    this.onTag(((tag.x + 1) / 2) * this.size.w, ((1 - tag.y) / 2) * this.size.h, tag.z < 1 && this.cam.far > 1.6);
   }
 
   dispose() {
     cancelAnimationFrame(this.frame);
     this.frame = -1;
     this.off.forEach((f) => f());
-    if (this.land) this.clear();
+    this.clear();
     this.body?.dispose();
-    this.tex.dispose();
     this.renderer.dispose();
   }
 }

@@ -1,8 +1,9 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ArrowLeft, Bell, Download, LogIn, Maximize2, Minus, Settings as Cog, Trash2, Users, X } from "lucide-react";
+import { ArrowLeft, BarChart3, Bell, Download, LogIn, Maximize2, Minus, Moon, Settings as Cog, Trash2, Users, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type Account, type AppUpdate, native } from "./api";
 import { Face } from "./skins";
+import { Switch } from "./ui";
 
 export type Page = "home" | "profiles" | "profile" | "browse" | "social" | "wardrobe" | "settings";
 export interface Note { id: number; text: string; bad?: boolean; at: number }
@@ -48,7 +49,7 @@ export function Popover({ label, icon, className = "", onOpen, children }: { lab
 
 interface Props {
   page: Page; go: (p: Page) => void; notes: Note[]; clearNotes: () => void; progress: Progress; nick: string;
-  account?: Account; login?: () => void; logging: boolean; update: AppUpdate | null; askUpdate: () => void;
+  account?: Account; login?: () => void; logging: boolean; update: AppUpdate | null; askUpdate: () => void; night: boolean; setNight: (v: boolean) => void; stats: () => void;
 }
 const LINKS: [Page, string][] = [["home", "Start"], ["profiles", "Profile"], ["browse", "Katalog"], ["wardrobe", "Szafka"]];
 
@@ -75,6 +76,8 @@ export function NavBar(p: Props) {
         <Popover label="Konto" className="me" icon={<Face nick={p.nick} />}>{(close) => <>
           <div className="pophead"><Face nick={p.nick} /><span><b>{p.account?.name ?? (p.nick || "Gracz")}</b><small>{p.account ? "Zalogowano przez Microsoft" : "Grasz przez oficjalny launcher"}</small></span></div>
           {!p.account && p.login && <button disabled={p.logging} onClick={() => { close(); p.login!(); }}><LogIn size={16} /> {p.logging ? "Dokończ w przeglądarce…" : "Zaloguj przez Microsoft"}</button>}
+          <div className="opt note"><Moon size={16} /><span>Ciemny motyw</span><Switch label="Ciemny motyw" on={p.night} onChange={p.setNight} /></div>
+          <button onClick={() => { close(); p.stats(); }}><BarChart3 size={16} /> Statystyki</button>
           <button onClick={() => { close(); p.go("settings"); }}><Cog size={16} /> Ustawienia</button>
         </>}</Popover>
         <WindowButtons />

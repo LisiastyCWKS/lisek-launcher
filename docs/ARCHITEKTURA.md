@@ -13,7 +13,7 @@ Tauri zamiast Electrona: instalator ma ok. 6 MB, a pobieranie, sumy kontrolne i 
 
 ## Ekran startowy
 
-`src/Home.tsx` to układ i przyciski, `src/world.ts` postać, sterowanie i kamera, `src/terrain.ts` świat z bloków (three.js), `src/skin.ts` postać zbudowana ze skina, a `src/snapshot.ts` zdjęcia światów na karty i tła. Tekstury bloków należą do Mojangu, więc nie ma ich w repozytorium ani w instalatorze: `crates/core/src/textures.rs` wyciąga je z pliku gry na komputerze gracza, a gdy go brak, pobiera grę z serwera Mojangu. Bez nich świat ma własne, rysowane w kodzie kolory.
+`src/Home.tsx` to układ i przyciski, `src/world.ts` postać, sterowanie i kamera, `src/terrain.ts` świat z bloków (three.js), `src/skin.ts` postać zbudowana ze skina, a `src/snapshot.ts` zdjęcia światów na karty i tła. `src/actors.ts` rysuje z klocków liski i stawia znajomych online, `src/WorldMenu.tsx` to menu świata i emotek, `src/mood.ts` pamięta jego ustawienia w oknie programu, a `src/sound.ts` tworzy dźwięki w kodzie, bez nagrań. Tekstury bloków należą do Mojangu, więc nie ma ich w repozytorium ani w instalatorze: `crates/core/src/textures.rs` wyciąga je z pliku gry na komputerze gracza, a gdy go brak, pobiera grę z serwera Mojangu. Bez nich świat ma własne, rysowane w kodzie kolory.
 
 ## Rdzeń
 

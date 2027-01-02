@@ -1,5 +1,6 @@
 import { BackSide, BoxGeometry, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Float32BufferAttribute, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, NearestMipmapLinearFilter, PlaneGeometry, PointLight, RepeatWrapping, SphereGeometry, SRGBColorSpace, AdditiveBlending, type Material } from "three";
 import { BIOMES, hash, rng } from "./biomes";
+import type { Light } from "./mood";
 import type { Textures } from "./textures";
 
 /** Kafelek: nazwa tekstury, kolor biomu i opcjonalnie barwiona nakładka (bok trawy). */
@@ -42,7 +43,8 @@ export interface Terrain {
 }
 
 /** Świat z bloków dla profilu, zawsze taki sam dla tego samego identyfikatora. */
-export function buildTerrain(seed: string, night: boolean, tex: Textures, R = 80): Terrain {
+export function buildTerrain(seed: string, light: Light, tex: Textures, R = 80): Terrain {
+  const night = light === "night", dusk = light === "dusk";
   const h0 = hash(seed), r = rng(h0), biome = h0 % BIOMES.length, flat = BIOMES[biome], K = KINDS[biome], S = 2 * R;
   const trash: { dispose(): void }[] = [], group = new Group(), rise = { value: 9 };
   const keep = <T extends { dispose(): void }>(x: T) => (trash.push(x), x);
@@ -174,10 +176,10 @@ export function buildTerrain(seed: string, night: boolean, tex: Textures, R = 80
 
   // Światło i niebo
   const zenith = new Color(night ? flat[1] : flat[0]), horizon = zenith.clone();
-  if (night) zenith.lerp(new Color("#050914"), 0.6); else { horizon.lerp(new Color("#ffffff"), 0.5); if (biome === 0 || biome === 5) zenith.lerp(new Color("#6ca6f5"), 0.6); }
+  if (night) zenith.lerp(new Color("#050914"), 0.6); else if (dusk) { zenith.lerp(new Color("#3d4486"), 0.75); horizon.set("#ffa468"); } else { horizon.lerp(new Color("#ffffff"), 0.5); if (biome === 0 || biome === 5) zenith.lerp(new Color("#6ca6f5"), 0.6); }
   const fog = new Fog(horizon, R * 0.3, R * 0.64);
-  const sun = new DirectionalLight(night ? "#9db2ea" : "#fff3dc", night ? 2.2 : biome === 2 ? 1.9 : 2.7);
-  group.add(sun, sun.target, new HemisphereLight(night ? "#6d80ba" : "#e4f0ff", night ? "#3a3f63" : flat[4], night ? 2.7 : biome === 2 ? 1.35 : 1.75));
+  const sun = new DirectionalLight(night ? "#9db2ea" : dusk ? "#ffb070" : "#fff3dc", night ? 2.2 : dusk ? 2.3 : biome === 2 ? 1.9 : 2.7);
+  group.add(sun, sun.target, new HemisphereLight(night ? "#6d80ba" : dusk ? "#c3a9d6" : "#e4f0ff", night ? "#3a3f63" : flat[4], night ? 2.7 : dusk ? 1.7 : biome === 2 ? 1.35 : 1.75));
   const dome = new Group(), ball = keep(new SphereGeometry(180, 24, 24)), tone: number[] = [], pos = ball.getAttribute("position");
   for (let i = 0; i < pos.count; i++) { const c = horizon.clone().lerp(zenith, Math.min(1, Math.max(0, pos.getY(i) / 180) * 1.9)); tone.push(c.r, c.g, c.b); }
   ball.setAttribute("color", new Float32BufferAttribute(tone, 3));
@@ -192,9 +194,9 @@ export function buildTerrain(seed: string, night: boolean, tex: Textures, R = 80
   const star = tex[night ? "moon" : "sun"];
   const orb = sky(new Mesh(keep(new PlaneGeometry(star ? 52 : 14, star ? 52 : 14)), keep(new MeshBasicMaterial({ fog: false, depthWrite: false, depthTest: false, transparent: true, ...(star ? { map: map(star), blending: AdditiveBlending } : { color: night ? "#e8edf5" : "#fff6d6" }) }))), -7);
   // Widać je na wprost od startu, a światło pada z tej strony, z której oświetla twarz.
-  orb.position.set(-62, 74, -130);
+  orb.position.set(-62, dusk ? 34 : 74, -130);
   orb.lookAt(0, 0, 0);
-  const cloud = tex.clouds && new Mesh(keep(new PlaneGeometry(900, 900)), keep(new MeshBasicMaterial({ map: map(tex.clouds), color: night ? "#3b4870" : "#ffffff", transparent: true, opacity: night ? 0.5 : 0.85, side: DoubleSide, fog: false, depthWrite: false })));
+  const cloud = tex.clouds && new Mesh(keep(new PlaneGeometry(900, 900)), keep(new MeshBasicMaterial({ map: map(tex.clouds), color: night ? "#3b4870" : dusk ? "#ffc3a0" : "#ffffff", transparent: true, opacity: night ? 0.5 : 0.85, side: DoubleSide, fog: false, depthWrite: false })));
   if (cloud) {
     const m = cloud.material.map!;
     m.wrapS = m.wrapT = RepeatWrapping;
@@ -210,11 +212,11 @@ export function buildTerrain(seed: string, night: boolean, tex: Textures, R = 80
   group.add(dome);
 
   // Latarnia przy starcie: w nocy świeci na postać.
-  const lamp = new PointLight("#ffb45e", night ? (biome === 1 || biome === 2 ? 5 : 14) : 0, 13, 1.5), stand = new Group(), at = ground(2, 0);
+  const lamp = new PointLight("#ffb45e", (night ? 1 : dusk ? 0.5 : 0) * (biome === 1 || biome === 2 ? 5 : 14), 13, 1.5), stand = new Group(), at = ground(2, 0);
   const part = (w: number, h: number, y: number, side: number[], cap: number[]) => {
     const g = keep(new BoxGeometry(w / 16, h / 16, w / 16)), uv = g.getAttribute("uv"), img = tex.lantern;
     for (let f = 0; f < 6; f++) { const [u, v, a, b] = f === 2 || f === 3 ? cap : side; [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([i, j], n) => uv.setXY(f * 4 + n, (u + i * a) / 16, 1 - (v + j * b) / 16)); }
-    const m = new Mesh(g, keep(img ? new MeshLambertMaterial({ map: lit!, emissiveMap: lit!, emissive: "#ffffff", emissiveIntensity: night ? 0.95 : 0.15 }) : new MeshLambertMaterial({ color: "#4a5266", emissive: night ? "#ffb45e" : "#000000" })));
+    const m = new Mesh(g, keep(img ? new MeshLambertMaterial({ map: lit!, emissiveMap: lit!, emissive: "#ffffff", emissiveIntensity: night || dusk ? 0.95 : 0.15 }) : new MeshLambertMaterial({ color: "#4a5266", emissive: night ? "#ffb45e" : "#000000" })));
     m.position.y = (y + h / 2) / 16;
     m.castShadow = true;
     stand.add(m);

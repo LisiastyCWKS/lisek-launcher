@@ -11,7 +11,7 @@ export function snapshot(seed: string, night: boolean, tex: Textures, w: number,
   renderer.setPixelRatio(1);
   renderer.setSize(w, h, false);
   renderer.shadowMap.enabled = true;
-  const land = buildTerrain(seed, night, tex, 56), scene = new Scene(), r = rng(hash(seed + "zdjęcie")), wide = w / h > 3;
+  const land = buildTerrain(seed, night ? "night" : "day", tex, 56), scene = new Scene(), r = rng(hash(seed + "zdjęcie")), wide = w / h > 3;
   scene.fog = land.fog;
   scene.add(land.group);
   const { sun } = land;

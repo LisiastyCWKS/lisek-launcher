@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { getVersion } from "@tauri-apps/api/app";
+import { Stats } from "./Stats";
 import { type Account, type AppUpdate, call, type CoreEvent, type Diagnosis, type Installed, type Instance, type Kind, native, onCore, type Settings } from "./api";
 import { Catalog } from "./Catalog";
 import { NewProfile, Social } from "./Pages";
@@ -54,6 +55,7 @@ function App() {
   const [version, setVersion] = useState("");
   const [update, setUpdate] = useState<AppUpdate | null>(null);
   const [asking, setAsking] = useState(false);
+  const [stats, setStats] = useState(false);
 
   const toast = useCallback((text: string, bad?: boolean) => {
     const id = Math.random();
@@ -128,7 +130,7 @@ function App() {
     <Toast.Provider value={toast}>
       {tour ? <Tour settings={settings} night={night} locked={!!account} nick={nick} save={save} close={closeTour} bring={() => { closeTour(); create("import"); }} done={done} /> : <>
       {!home && <div className="backdrop"><Scene seed={inst?.id ?? "witaj"} night={night} cols={150} rows={34} moonless /></div>}
-      <NavBar page={page} go={setPage} notes={notes} clearNotes={() => setNotes([])} progress={progress} nick={nick} account={account} login={canLogin} logging={logging} update={update} askUpdate={() => setAsking(true)} />
+      <NavBar page={page} go={setPage} notes={notes} clearNotes={() => setNotes([])} progress={progress} nick={nick} account={account} login={canLogin} logging={logging} update={update} askUpdate={() => setAsking(true)} night={night} setNight={(v) => void save({ ...settings, theme: v ? "dark" : "light" }).catch((e) => toast(String(e), true))} stats={() => setStats(true)} />
       <main className={home ? "full" : ""}>
         {!home && page !== "profiles" && prev && <Back to={backTo[prev]} onClick={back} />}
         {home && <Home {...play} inst={inst} recent={instances} settings={settings} night={night} nick={nick} locked={!!account} crashed={!!inst && !!crash[inst.id]} pick={setCurrent} open={open} create={() => create()} grid={() => setPage("profiles")} save={save} />}
@@ -141,6 +143,7 @@ function App() {
         {page === "settings" && <SettingsPage settings={settings} accounts={accounts} nick={nick} save={save} reloadAccounts={loadAccounts} login={canLogin} version={version} update={update} setUpdate={setUpdate} tour={() => setTour(true)} />}
       </main></>}
       {creating !== null && <NewProfile key={creating} code={creating} start={start} onClose={() => setCreating(null)} done={done} />}
+      {stats && <Stats all={instances} onClose={() => setStats(false)} />}
       {asking && update && <Modal title={`Wersja ${update.version}`} onClose={() => setAsking(false)}>
         <p className="notes">{update.notes || "Poprawki i nowe funkcje."}</p><p>Launcher pobierze aktualizację i uruchomi się ponownie.</p>
         <footer><button onClick={() => setAsking(false)}>Później</button><button className="primary" onClick={() => { setAsking(false); void call("install_update").catch((e) => { setProgress(({ update: _, ...r }) => r); toast(String(e), true); }); }}>Zaktualizuj</button></footer></Modal>}
